@@ -59,7 +59,7 @@ xcodebuild \
     -derivedDataPath "$DERIVED" \
     CODE_SIGNING_ALLOWED=NO \
     CODE_SIGNING_REQUIRED=NO \
-    "${EXTRA_SETTINGS[@]}" \
+    ${EXTRA_SETTINGS[@]+"${EXTRA_SETTINGS[@]}"} \
     build
 
 APP="$(find "$DERIVED/Build/Products" -name 'ForgeSpike.app' -maxdepth 3 | head -1)"
