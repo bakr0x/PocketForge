@@ -302,11 +302,20 @@ echo "BOOTSTRAPPING_MODE=$BOOTSTRAPPING_MODE (host swiftc: $SWIFTC_VERSION)"
 # variables, not options; the real switches are the DYNAMIC/STATIC
 # pairs below. String-processing source var is
 # EXPERIMENTAL_STRING_PROCESSING_SOURCE_DIR (no SWIFT_PATH_TO_ prefix).
+echo "cmark install tree before Swift configure:"
+find "$CMARK_INSTALL" | sort | head -50
+CMARK_CONFIG_DIR="$(dirname "$(find "$CMARK_INSTALL" -name 'cmark-gfm-config.cmake' -o -name 'cmark-gfmConfig.cmake' | head -1)")"
+[ -n "$CMARK_CONFIG_DIR" ] && [ "$CMARK_CONFIG_DIR" != "." ] \
+    || die "cmark-gfm cmake config not found under $CMARK_INSTALL"
+echo "cmark-gfm_DIR=$CMARK_CONFIG_DIR"
 cmake -S "$SRC/swift" -B "$WORK/build-swift-ios" -G Ninja \
     "${CROSS_CMAKE[@]}" \
     -DCMAKE_Swift_COMPILER="$SWIFTC_PATH" \
     -DCMAKE_Swift_COMPILER_TARGET="arm64-apple-ios${DEPLOYMENT_TARGET}" \
     -DCMAKE_PREFIX_PATH="$CMARK_INSTALL" \
+    -Dcmark-gfm_DIR="$CMARK_CONFIG_DIR" \
+    -DCMAKE_FIND_ROOT_PATH="$CMARK_INSTALL" \
+    -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH \
     -DCMARK_TESTS=OFF \
     -DLLVM_DIR="$WORK/build-llvm-ios/lib/cmake/llvm" \
     -DClang_DIR="$WORK/build-llvm-ios/lib/cmake/clang" \
