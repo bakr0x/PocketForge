@@ -1,0 +1,90 @@
+# PocketForge Codemagic workflows — docs/SWIFT_SPIKE_PLAN.md §4.
+#
+# Two workflows, deliberately separated so the ~70-minute toolchain
+# cross-build is not repeated for every spike-app iteration:
+#   toolchain  rare, manually triggered (no triggering events below)
+#   spike-app  every iteration; UI-only by default, real toolchain when
+#              PF_WITH_TOOLCHAIN=1
+#
+# TODO(verify-on-account): Codemagic plan limits (max build duration,
+# cache, artifact retention) must be checked against the connected
+# account before the first toolchain run; cold build may exceed a
+# single workflow's limit and force splitting LLVM/Swift halves.
+# TODO(pin-xcode): replace `latest` with the exact Xcode version whose
+# SDK/Swift define the version-locking triple, after the first run
+# records what the runner actually has (plan §2.1).
+
+workflows:
+  toolchain:
+    name: PocketForge toolchain (clang + Swift frontend + lld, arm64 iOS)
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+      vars:
+        PF_SWIFT_REF: "release/6.2"
+        # PF_LLVM_REF: ""  # empty = paired branch from update-checkout-config
+        PF_DEPLOYMENT_TARGET: "17.0"
+    scripts:
+      - name: Metal toolchain component (tolerant; OpenLog lesson)
+        script: |
+          xcodebuild -downloadComponent MetalToolchain \
+            || echo "WARN: MetalToolchain download failed or already present; continuing"
+      - name: Cross-build toolchain + SDK bundle
+        script: |
+          chmod +x ci/build_toolchain.sh
+          ./ci/build_toolchain.sh
+      - name: Publish GitHub Release assets (only if GH_TOKEN is configured)
+        script: |
+          if [ -n "${GH_TOKEN:-}" ] && [ -n "${PF_GITHUB_REPO:-}" ]; then
+            TAG="toolchain-$(date -u +%Y%m%d)-swift-${PF_SWIFT_REF##*/}"
+            gh release create "$TAG" artifacts/* \
+              --repo "$PF_GITHUB_REPO" \
+              --title "PocketForge toolchain $TAG" \
+              --notes "Cross-built clang/Swift-frontend/lld for arm64 iOS + SDK bundle from the same Xcode. See manifest.txt inside the tarball." \
+              || gh release upload "$TAG" artifacts/* --repo "$PF_GITHUB_REPO" --clobber
+          else
+            echo "GH_TOKEN/PF_GITHUB_REPO not set: artifacts stay on Codemagic only."
+            echo "Download them and publish a GitHub Release manually (plan §4 step 7-8)."
+          fi
+    artifacts:
+      - artifacts/*.tar.gz
+      - artifacts/*.sha256
+      - artifacts/*.manifest.json
+
+  spike-app:
+    name: ForgeSpike unsigned IPA
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+      vars:
+        # 0 = UI-only stub build (first ship: validate signing/install).
+        # 1 = link the real toolchain tarball from the pinned release.
+        PF_WITH_TOOLCHAIN: "0"
+        PF_TOOLCHAIN_TAG: ""   # e.g. toolchain-20261208-swift-6.2
+        PF_GITHUB_REPO: ""     # e.g. owner/pocketforge
+    scripts:
+      - name: Fetch toolchain tarball (only when PF_WITH_TOOLCHAIN=1)
+        script: |
+          if [ "$PF_WITH_TOOLCHAIN" = "1" ]; then
+            test -n "$PF_TOOLCHAIN_TAG" && test -n "$PF_GITHUB_REPO"
+            mkdir -p toolchain-dist
+            gh release download "$PF_TOOLCHAIN_TAG" \
+              --repo "$PF_GITHUB_REPO" \
+              --pattern 'PocketForgeToolchain-arm64-ios.tar.gz' \
+              --dir toolchain-dist
+            mkdir -p toolchain-extracted
+            tar -xzf toolchain-dist/PocketForgeToolchain-arm64-ios.tar.gz \
+              -C toolchain-extracted
+            echo "PF_TOOLCHAIN_DIR=$PWD/toolchain-extracted" >> $CM_ENV
+            cat toolchain-extracted/manifest.txt
+          else
+            echo "UI-only build; no toolchain download."
+          fi
+      - name: Build ForgeSpike and package unsigned IPA
+        script: |
+          chmod +x ci/package_ipa.sh
+          ./ci/package_ipa.sh
+    artifacts:
+      - artifacts/ForgeSpike.ipa

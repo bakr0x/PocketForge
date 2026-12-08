@@ -1,0 +1,9 @@
+import Foundation
+
+// Diagnostics test only — never part of the hello build. Compiling this
+// must produce a readable file/line/message diagnostic in the spike log,
+// not a crash or silence (docs/SWIFT_SPIKE_PLAN.md §1).
+public func pfBroken() -> Int {
+    let answer: Int = "forty-two"
+    return answer + undefinedSymbol
+}

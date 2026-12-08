@@ -1,0 +1,262 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		21E81BDFCC7355B3F381F5A5 /* ForgeSpike/ForgeSpikeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForgeSpike/ForgeSpikeApp.swift; sourceTree = "<group>"; };
+		8CD5B71955AD62583BA07963 /* ForgeSpike/SpikeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForgeSpike/SpikeView.swift; sourceTree = "<group>"; };
+		C8D4D9D21C42E05D28719FE0 /* ForgeSpike/SpikeRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForgeSpike/SpikeRunner.swift; sourceTree = "<group>"; };
+		AABCB51B4AF4745D554107EF /* ForgeSpike/Bridge/ForgeBridge.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = ForgeSpike/Bridge/ForgeBridge.mm; sourceTree = "<group>"; };
+		1231FFEEEFEB6ADAA473177C /* PocketForge/Core/Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketForge/Core/Models.swift; sourceTree = "<group>"; };
+		EBB5488E9C4807B413B02F3B /* PocketForge/Core/Diagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketForge/Core/Diagnostics.swift; sourceTree = "<group>"; };
+		2E7B69ED7711D717B575E59F /* PocketForge/Core/Packager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketForge/Core/Packager.swift; sourceTree = "<group>"; };
+		0F2C2EBC9930FA8AC3F02CF5 /* PocketForge/Core/SDKManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketForge/Core/SDKManager.swift; sourceTree = "<group>"; };
+		4BAC9B00E97F985900662289 /* PocketForge/Views/SDKSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PocketForge/Views/SDKSetupView.swift; sourceTree = "<group>"; };
+		A151C1504569AB081DEA6F1D /* ForgeSpike/Bridge/ForgeBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ForgeSpike/Bridge/ForgeBridge.h; sourceTree = "<group>"; };
+		759C239EF14E857120A5BB65 /* ForgeSpike/ForgeSpike-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ForgeSpike/ForgeSpike-Bridging-Header.h; sourceTree = "<group>"; };
+		C886ED862D9F4A4FBFAC3A54 /* ForgeSpike/Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = ForgeSpike/Info.plist; sourceTree = "<group>"; };
+		DB16E52552664910D70878A0 /* ForgeSpike/HelloSources/Smoke.c.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = ForgeSpike/HelloSources/Smoke.c.txt; sourceTree = "<group>"; };
+		FDD0D67DE541EEBB963D4774 /* ForgeSpike/HelloSources/Trivial.swift.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = ForgeSpike/HelloSources/Trivial.swift.txt; sourceTree = "<group>"; };
+		E512FDC61BE85CC929ABEAE8 /* ForgeSpike/HelloSources/HelloForgeApp.swift.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = ForgeSpike/HelloSources/HelloForgeApp.swift.txt; sourceTree = "<group>"; };
+		D964E446BDECDD72FB0391A3 /* ForgeSpike/HelloSources/ContentView.swift.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = ForgeSpike/HelloSources/ContentView.swift.txt; sourceTree = "<group>"; };
+		D92A07CD29A977D18E932235 /* ForgeSpike/HelloSources/Broken.swift.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = ForgeSpike/HelloSources/Broken.swift.txt; sourceTree = "<group>"; };
+		BBDAB4956F909EB4B2431C62 /* ForgeSpike/ForgeSpikeApp.swift */ = {isa = PBXBuildFile; fileRef = 21E81BDFCC7355B3F381F5A5 /* ForgeSpike/ForgeSpikeApp.swift */; };
+		C4E6327ACC031DCE1A282DF0 /* ForgeSpike/SpikeView.swift */ = {isa = PBXBuildFile; fileRef = 8CD5B71955AD62583BA07963 /* ForgeSpike/SpikeView.swift */; };
+		A546CDB08EF1BC33D41BEEA2 /* ForgeSpike/SpikeRunner.swift */ = {isa = PBXBuildFile; fileRef = C8D4D9D21C42E05D28719FE0 /* ForgeSpike/SpikeRunner.swift */; };
+		AD99960E012E0C9BA962CFE1 /* ForgeSpike/Bridge/ForgeBridge.mm */ = {isa = PBXBuildFile; fileRef = AABCB51B4AF4745D554107EF /* ForgeSpike/Bridge/ForgeBridge.mm */; };
+		EFAE9B0AB4E4B4BE837C3E09 /* PocketForge/Core/Models.swift */ = {isa = PBXBuildFile; fileRef = 1231FFEEEFEB6ADAA473177C /* PocketForge/Core/Models.swift */; };
+		6CDB10BA81B6D0F17FE91227 /* PocketForge/Core/Diagnostics.swift */ = {isa = PBXBuildFile; fileRef = EBB5488E9C4807B413B02F3B /* PocketForge/Core/Diagnostics.swift */; };
+		3608CDBE84C3D32B90F4ABE2 /* PocketForge/Core/Packager.swift */ = {isa = PBXBuildFile; fileRef = 2E7B69ED7711D717B575E59F /* PocketForge/Core/Packager.swift */; };
+		6FD763B5CDF52DA808BF4FC8 /* PocketForge/Core/SDKManager.swift */ = {isa = PBXBuildFile; fileRef = 0F2C2EBC9930FA8AC3F02CF5 /* PocketForge/Core/SDKManager.swift */; };
+		A8422D19EF8B8271D907539F /* PocketForge/Views/SDKSetupView.swift */ = {isa = PBXBuildFile; fileRef = 4BAC9B00E97F985900662289 /* PocketForge/Views/SDKSetupView.swift */; };
+		6F0939125210652DF9C8A165 /* ForgeSpike/HelloSources/Smoke.c.txt */ = {isa = PBXBuildFile; fileRef = DB16E52552664910D70878A0 /* ForgeSpike/HelloSources/Smoke.c.txt */; };
+		805832C56A0A059B075E4CE8 /* ForgeSpike/HelloSources/Trivial.swift.txt */ = {isa = PBXBuildFile; fileRef = FDD0D67DE541EEBB963D4774 /* ForgeSpike/HelloSources/Trivial.swift.txt */; };
+		D37CF1787F17F2B0C7B59126 /* ForgeSpike/HelloSources/HelloForgeApp.swift.txt */ = {isa = PBXBuildFile; fileRef = E512FDC61BE85CC929ABEAE8 /* ForgeSpike/HelloSources/HelloForgeApp.swift.txt */; };
+		DBE9D73B39E5FE0DC4A021BE /* ForgeSpike/HelloSources/ContentView.swift.txt */ = {isa = PBXBuildFile; fileRef = D964E446BDECDD72FB0391A3 /* ForgeSpike/HelloSources/ContentView.swift.txt */; };
+		8F4CE9F5B22753E208C50507 /* ForgeSpike/HelloSources/Broken.swift.txt */ = {isa = PBXBuildFile; fileRef = D92A07CD29A977D18E932235 /* ForgeSpike/HelloSources/Broken.swift.txt */; };
+		BACA9FAC73CEED1A2C0BB2D1 /* ForgeSpike.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ForgeSpike.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D8E2B34C6803A5DAEDA2CB7E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BBDAB4956F909EB4B2431C62 /* ForgeSpike/ForgeSpikeApp.swift */,
+				C4E6327ACC031DCE1A282DF0 /* ForgeSpike/SpikeView.swift */,
+				A546CDB08EF1BC33D41BEEA2 /* ForgeSpike/SpikeRunner.swift */,
+				AD99960E012E0C9BA962CFE1 /* ForgeSpike/Bridge/ForgeBridge.mm */,
+				EFAE9B0AB4E4B4BE837C3E09 /* PocketForge/Core/Models.swift */,
+				6CDB10BA81B6D0F17FE91227 /* PocketForge/Core/Diagnostics.swift */,
+				3608CDBE84C3D32B90F4ABE2 /* PocketForge/Core/Packager.swift */,
+				6FD763B5CDF52DA808BF4FC8 /* PocketForge/Core/SDKManager.swift */,
+				A8422D19EF8B8271D907539F /* PocketForge/Views/SDKSetupView.swift */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		00513FA0CE487262D0410603 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6F0939125210652DF9C8A165 /* ForgeSpike/HelloSources/Smoke.c.txt */,
+				805832C56A0A059B075E4CE8 /* ForgeSpike/HelloSources/Trivial.swift.txt */,
+				D37CF1787F17F2B0C7B59126 /* ForgeSpike/HelloSources/HelloForgeApp.swift.txt */,
+				DBE9D73B39E5FE0DC4A021BE /* ForgeSpike/HelloSources/ContentView.swift.txt */,
+				8F4CE9F5B22753E208C50507 /* ForgeSpike/HelloSources/Broken.swift.txt */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		804DB52E2955449D2F091C7E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		518DA81DB9B99529C0C0AEBE = {
+			isa = PBXGroup;
+			children = (
+				21E81BDFCC7355B3F381F5A5 /* ForgeSpike/ForgeSpikeApp.swift */,
+				8CD5B71955AD62583BA07963 /* ForgeSpike/SpikeView.swift */,
+				C8D4D9D21C42E05D28719FE0 /* ForgeSpike/SpikeRunner.swift */,
+				AABCB51B4AF4745D554107EF /* ForgeSpike/Bridge/ForgeBridge.mm */,
+				1231FFEEEFEB6ADAA473177C /* PocketForge/Core/Models.swift */,
+				EBB5488E9C4807B413B02F3B /* PocketForge/Core/Diagnostics.swift */,
+				2E7B69ED7711D717B575E59F /* PocketForge/Core/Packager.swift */,
+				0F2C2EBC9930FA8AC3F02CF5 /* PocketForge/Core/SDKManager.swift */,
+				4BAC9B00E97F985900662289 /* PocketForge/Views/SDKSetupView.swift */,
+				A151C1504569AB081DEA6F1D /* ForgeSpike/Bridge/ForgeBridge.h */,
+				759C239EF14E857120A5BB65 /* ForgeSpike/ForgeSpike-Bridging-Header.h */,
+				C886ED862D9F4A4FBFAC3A54 /* ForgeSpike/Info.plist */,
+				DB16E52552664910D70878A0 /* ForgeSpike/HelloSources/Smoke.c.txt */,
+				FDD0D67DE541EEBB963D4774 /* ForgeSpike/HelloSources/Trivial.swift.txt */,
+				E512FDC61BE85CC929ABEAE8 /* ForgeSpike/HelloSources/HelloForgeApp.swift.txt */,
+				D964E446BDECDD72FB0391A3 /* ForgeSpike/HelloSources/ContentView.swift.txt */,
+				D92A07CD29A977D18E932235 /* ForgeSpike/HelloSources/Broken.swift.txt */,
+				BACA9FAC73CEED1A2C0BB2D1 /* ForgeSpike.app */,
+			);
+			sourceTree = "<group>";
+		};
+		64C39966D954B6EA848F55A3 /* ForgeSpike */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 354589B28580510B6EC24620;
+			buildPhases = (
+				D8E2B34C6803A5DAEDA2CB7E /* Sources */,
+				804DB52E2955449D2F091C7E /* Frameworks */,
+				00513FA0CE487262D0410603 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ForgeSpike;
+			productName = ForgeSpike;
+			productReference = BACA9FAC73CEED1A2C0BB2D1 /* ForgeSpike.app */;
+			productType = "com.apple.product-type.application";
+		};
+		0F0E18D60FA4A161DB39C4D3 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 1F4E3D13C2320EDA50221924;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 518DA81DB9B99529C0C0AEBE;
+			productRefGroup = 518DA81DB9B99529C0C0AEBE;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				64C39966D954B6EA848F55A3 /* ForgeSpike */,
+			);
+		};
+		5B1F3D16BDDD06B399DD5A51 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_BITCODE = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		33DB9AF406492A6F48300E31 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_BITCODE = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ARCHS = arm64;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				HEADER_SEARCH_PATHS = "$(inherited) $(SRCROOT)/ForgeSpike $(PF_TOOLCHAIN_DIR)/include-generated $(PF_TOOLCHAIN_DIR)/include";
+				INFOPLIST_FILE = ForgeSpike/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				ONLY_ACTIVE_ARCH = NO;
+				PF_TOOLCHAIN_DIR = "";
+				PRODUCT_BUNDLE_IDENTIFIER = com.pocketforge.forgespike;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_OBJC_BRIDGING_HEADER = ForgeSpike/ForgeSpike-Bridging-Header.h;
+				VALID_ARCHS = arm64;
+			};
+			name = Debug;
+		};
+		023695D4F10AD17903F35E5D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_BITCODE = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		76B0835B06481007AA1651FE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_BITCODE = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				ARCHS = arm64;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				HEADER_SEARCH_PATHS = "$(inherited) $(SRCROOT)/ForgeSpike $(PF_TOOLCHAIN_DIR)/include-generated $(PF_TOOLCHAIN_DIR)/include";
+				INFOPLIST_FILE = ForgeSpike/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				ONLY_ACTIVE_ARCH = NO;
+				PF_TOOLCHAIN_DIR = "";
+				PRODUCT_BUNDLE_IDENTIFIER = com.pocketforge.forgespike;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_OBJC_BRIDGING_HEADER = ForgeSpike/ForgeSpike-Bridging-Header.h;
+				VALID_ARCHS = arm64;
+			};
+			name = Release;
+		};
+		1F4E3D13C2320EDA50221924 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5B1F3D16BDDD06B399DD5A51 /* Debug */,
+				023695D4F10AD17903F35E5D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		354589B28580510B6EC24620 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				33DB9AF406492A6F48300E31 /* Debug */,
+				76B0835B06481007AA1651FE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = 0F0E18D60FA4A161DB39C4D3 /* Project object */;
+}

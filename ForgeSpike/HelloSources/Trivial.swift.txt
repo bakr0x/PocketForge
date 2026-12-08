@@ -1,0 +1,9 @@
+import Foundation
+
+// Gate S1: one file, Foundation only, no UI. If this fails with an SDK
+// version complaint, the version-locking triple is wrong — fix that
+// before debugging anything else (docs/SWIFT_SPIKE_PLAN.md §2.1).
+public func pfTrivialAnswer() -> Int {
+    let values = [20, 22]
+    return values.reduce(0, +)
+}

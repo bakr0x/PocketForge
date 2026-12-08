@@ -1,0 +1,13 @@
+import SwiftUI
+
+// Bundled hello sources for gate S2/S3. Stored as .txt resources so they
+// are NOT compiled into ForgeSpike itself; the spike copies them into its
+// container (renamed to .swift) and compiles them on-device.
+@main
+struct HelloForgeApp: App {
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+        }
+    }
+}

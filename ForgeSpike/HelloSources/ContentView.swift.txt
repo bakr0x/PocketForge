@@ -1,0 +1,18 @@
+import SwiftUI
+
+// Proves property wrappers / result builders compile, not just trivial
+// code (docs/SWIFT_SPIKE_PLAN.md §3). Deliberately avoids @Observable
+// until the macro-plugin story is known (gate S5).
+struct ContentView: View {
+    @State private var count = 0
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("Hello from PocketForge")
+                .font(.title)
+            Text("Built on-device, in-process. Taps: \(count)")
+            Button("Tap me") { count += 1 }
+        }
+        .padding()
+    }
+}

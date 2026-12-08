@@ -1,0 +1,2 @@
+/* Gate S0 clang smoke test (docs/SWIFT_SPIKE_PLAN.md §1). */
+int pf_smoke(void) { return 42; }
