@@ -13,6 +13,7 @@ the two can never drift.
 """
 import hashlib
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -55,7 +56,212 @@ def oid(kind: str, name: str) -> str:
     return hashlib.md5(f"{kind}:{name}".encode()).hexdigest()[:24].upper()
 
 
+# ---------------------------------------------------------------------------
+# Strict OpenStep-plist validation.
+#
+# xcodebuild rejects a malformed pbxproj with an opaque "not a valid
+# property list" (NSCocoaErrorDomain 3840). Parse what we generate with a
+# strict tokenizer/parser here so CI fails loudly, with a line/column,
+# before xcodebuild ever sees it. Grammar:
+#   value := dict | array | string
+#   dict  := '{' (string '=' value ';')* '}'
+#   array := '(' (value (',' value)* ','?)? ')'
+#   string:= quoted | bare        (comments /* */ and // are whitespace)
+# A leading comma in an array, a missing ';', or an unbalanced brace is
+# a hard error, exactly as it is for Xcode.
+# ---------------------------------------------------------------------------
+
+class PlistError(ValueError):
+    pass
+
+
+_BARE_STOP = set(' \t\r\n{}()=;,"')
+
+
+def _tokenize(text: str):
+    tokens = []  # (kind, value, line, col); kind in {}()=;, or 'str'
+    i, line, col, n = 0, 1, 1, len(text)
+
+    def advance(k=1):
+        nonlocal i, line, col
+        for _ in range(k):
+            if text[i] == "\n":
+                line, col = line + 1, 1
+            else:
+                col += 1
+            i += 1
+
+    while i < n:
+        c = text[i]
+        if c in " \t\r\n":
+            advance()
+        elif text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                advance()
+        elif text.startswith("/*", i):
+            start = (line, col)
+            end = text.find("*/", i + 2)
+            if end < 0:
+                raise PlistError(f"unterminated comment at {start[0]}:{start[1]}")
+            while i < end + 2:
+                advance()
+        elif c in "{}()=;,":
+            tokens.append((c, c, line, col))
+            advance()
+        elif c == '"':
+            start = (line, col)
+            advance()
+            buf = []
+            while True:
+                if i >= n:
+                    raise PlistError(
+                        f"unterminated string at {start[0]}:{start[1]}")
+                if text[i] == '"':
+                    advance()
+                    break
+                if text[i] == "\\":
+                    advance()
+                    if i >= n:
+                        raise PlistError(
+                            f"unterminated escape at {start[0]}:{start[1]}")
+                    esc = {"n": "\n", "t": "\t", "r": "\r"}.get(text[i], text[i])
+                    buf.append(esc)
+                    advance()
+                else:
+                    buf.append(text[i])
+                    advance()
+            tokens.append(("str", "".join(buf), start[0], start[1]))
+        else:
+            start = (line, col)
+            buf = []
+            while i < n and text[i] not in _BARE_STOP:
+                if text.startswith("/*", i) or text.startswith("//", i):
+                    break
+                buf.append(text[i])
+                advance()
+            if not buf:
+                raise PlistError(f"unexpected character {c!r} at {line}:{col}")
+            tokens.append(("str", "".join(buf), start[0], start[1]))
+    tokens.append(("eof", "", line, col))
+    return tokens
+
+
+def parse_openstep(text: str):
+    tokens = _tokenize(text)
+    pos = 0
+
+    def peek():
+        return tokens[pos]
+
+    def expect(kind):
+        nonlocal pos
+        tok = tokens[pos]
+        if tok[0] != kind:
+            raise PlistError(
+                f"expected {kind!r}, got {tok[1]!r} at {tok[2]}:{tok[3]}")
+        pos += 1
+        return tok
+
+    def parse_value():
+        tok = peek()
+        if tok[0] == "{":
+            expect("{")
+            out = {}
+            while peek()[0] != "}":
+                key = expect("str")[1]
+                expect("=")
+                val = parse_value()
+                expect(";")
+                if key in out:
+                    raise PlistError(f"duplicate key {key!r} in dict")
+                out[key] = val
+            expect("}")
+            return out
+        if tok[0] == "(":
+            expect("(")
+            out = []
+            if peek()[0] != ")":
+                out.append(parse_value())
+                while peek()[0] == ",":
+                    expect(",")
+                    if peek()[0] == ")":  # trailing comma is legal
+                        break
+                    out.append(parse_value())
+            expect(")")
+            return out
+        if tok[0] == "str":
+            return expect("str")[1]
+        raise PlistError(
+            f"expected value, got {tok[1]!r} at {tok[2]}:{tok[3]}")
+
+    root = parse_value()
+    expect("eof")
+    return root
+
+
+_ID_RE = re.compile(r"^[0-9A-F]{24}$")
+
+
+def validate_pbxproj(text: str) -> dict:
+    """Parse + structural checks. Returns stats; raises PlistError."""
+    root = parse_openstep(text)
+    if not isinstance(root, dict):
+        raise PlistError("root is not a dict")
+    for key in ("archiveVersion", "objectVersion", "objects", "rootObject"):
+        if key not in root:
+            raise PlistError(f"missing top-level key {key!r}")
+    objects = root["objects"]
+    if not isinstance(objects, dict) or not objects:
+        raise PlistError("objects is empty or not a dict")
+    for obj_id, obj in objects.items():
+        if not _ID_RE.match(obj_id):
+            raise PlistError(f"object id {obj_id!r} is not 24 hex chars")
+        if not isinstance(obj, dict) or "isa" not in obj:
+            raise PlistError(f"object {obj_id} has no isa")
+    if root["rootObject"] not in objects:
+        raise PlistError("rootObject does not resolve in objects")
+    if objects[root["rootObject"]].get("isa") != "PBXProject":
+        raise PlistError("rootObject is not a PBXProject")
+
+    # Every 24-hex string anywhere must reference a defined object.
+    refs = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+        elif isinstance(node, str) and _ID_RE.match(node):
+            refs.append(node)
+
+    walk(objects)
+    dangling = sorted({r for r in refs if r not in objects})
+    if dangling:
+        raise PlistError(f"dangling object references: {dangling}")
+
+    phases = {}
+    for obj in objects.values():
+        if obj["isa"].endswith("BuildPhase"):
+            phases[obj["isa"]] = len(obj.get("files", []))
+    return {"objects": len(objects), "references": len(refs),
+            "phases": phases}
+
+
 def main() -> int:
+    out = ROOT / "ForgeSpike.xcodeproj" / "project.pbxproj"
+    if "--check" in sys.argv[1:]:
+        try:
+            stats = validate_pbxproj(out.read_text())
+        except (OSError, PlistError) as exc:
+            print(f"INVALID {out.relative_to(ROOT)}: {exc}", file=sys.stderr)
+            return 1
+        print(f"valid OpenStep plist: {out.relative_to(ROOT)} "
+              f"({stats['objects']} objects, {stats['references']} refs, "
+              f"phases={stats['phases']})")
+        return 0
+
     missing = [p for p in SOURCES + HEADERS + RESOURCES
                if not (ROOT / p).exists()]
     if missing:
@@ -91,12 +297,16 @@ def main() -> int:
         f'path = ForgeSpike.app; sourceTree = BUILT_PRODUCTS_DIR; }};')
 
     def phase(kind: str, paths: list) -> str:
-        files = ",\n".join(
-            f'\t\t\t\t{oid("buildfile", p)} /* {p} */' for p in paths)
+        # An empty phase must emit `files = (\n\t\t\t);` — joining zero
+        # entries and appending ",\n" produced `files = (\n,\n);`, a
+        # leading comma that makes the whole pbxproj an invalid
+        # OpenStep plist (xcodebuild: "not a valid property list").
+        entries = "".join(
+            f'\t\t\t\t{oid("buildfile", p)} /* {p} */,\n' for p in paths)
         return (f'\t\t{oid("phase", kind)} /* {kind} */ = {{\n'
                 f'\t\t\tisa = PBX{kind}BuildPhase;\n'
                 f'\t\t\tbuildActionMask = 2147483647;\n'
-                f'\t\t\tfiles = (\n{files},\n\t\t\t);\n'
+                f'\t\t\tfiles = (\n{entries}\t\t\t);\n'
                 f'\t\t\trunOnlyForDeploymentPostprocessing = 0;\n\t\t}};')
 
     add(phase("Sources", SOURCES))
@@ -234,11 +444,28 @@ def main() -> int:
 \trootObject = {project} /* Project object */;
 }}
 """
-    out = ROOT / "ForgeSpike.xcodeproj" / "project.pbxproj"
+    # Fail loudly here, not inside xcodebuild, if what we generated is
+    # not a strict OpenStep plist with fully-resolving references.
+    try:
+        stats = validate_pbxproj(pbxproj)
+    except PlistError as exc:
+        print(f"generated project is INVALID, refusing to write: {exc}",
+              file=sys.stderr)
+        return 1
+    expected = {"PBXSourcesBuildPhase": len(SOURCES),
+                "PBXResourcesBuildPhase": len(RESOURCES),
+                "PBXFrameworksBuildPhase": 0}
+    if stats["phases"] != expected:
+        print(f"phase file counts {stats['phases']} != expected {expected}",
+              file=sys.stderr)
+        return 1
+
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(pbxproj)
     print(f"wrote {out.relative_to(ROOT)} "
-          f"({len(SOURCES)} sources, {len(RESOURCES)} resources)")
+          f"({len(SOURCES)} sources, {len(RESOURCES)} resources; "
+          f"validated: {stats['objects']} objects, "
+          f"{stats['references']} refs resolve, phases={stats['phases']})")
     return 0
 
 
