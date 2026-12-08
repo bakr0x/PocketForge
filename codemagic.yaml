@@ -62,8 +62,8 @@ workflows:
         # 0 = UI-only stub build (first ship: validate signing/install).
         # 1 = link the real toolchain tarball from the pinned release.
         PF_WITH_TOOLCHAIN: "0"
-        PF_TOOLCHAIN_TAG: ""   # e.g. toolchain-20261208-swift-6.2
-        PF_GITHUB_REPO: ""     # e.g. owner/pocketforge
+        PF_TOOLCHAIN_TAG: "toolchain-none"   # set to a real release tag when PF_WITH_TOOLCHAIN=1
+        PF_GITHUB_REPO: "bakr0x/PocketForge"
     scripts:
       - name: Fetch toolchain tarball (only when PF_WITH_TOOLCHAIN=1)
         script: |
