@@ -305,6 +305,7 @@ echo "BOOTSTRAPPING_MODE=$BOOTSTRAPPING_MODE (host swiftc: $SWIFTC_VERSION)"
 cmake -S "$SRC/swift" -B "$WORK/build-swift-ios" -G Ninja \
     "${CROSS_CMAKE[@]}" \
     -DCMAKE_Swift_COMPILER="$SWIFTC_PATH" \
+    -DCMAKE_Swift_COMPILER_TARGET="arm64-apple-ios${DEPLOYMENT_TARGET}" \
     -DCMAKE_PREFIX_PATH="$CMARK_INSTALL" \
     -DCMARK_TESTS=OFF \
     -DLLVM_DIR="$WORK/build-llvm-ios/lib/cmake/llvm" \
