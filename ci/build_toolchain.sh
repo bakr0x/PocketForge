@@ -225,6 +225,9 @@ CROSS_CMAKE=(
     -DCMAKE_OSX_SYSROOT="$SDK_PATH"
     -DCMAKE_OSX_ARCHITECTURES=arm64
     -DCMAKE_OSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET"
+    # iOS sysroot makes CMake default executables to MACOSX_BUNDLE,
+    # which breaks install() rules for every clang/llvm tool target.
+    -DCMAKE_MACOSX_BUNDLE=OFF
 )
 
 stage "Stage B1: cross LLVM/Clang/LLD libraries (arm64 iPhoneOS)"
@@ -232,7 +235,8 @@ cmake -S "$SRC/llvm-project/llvm" -B "$WORK/build-llvm-ios" -G Ninja \
     "${CROSS_CMAKE[@]}" \
     -DLLVM_TARGETS_TO_BUILD="AArch64" \
     -DLLVM_ENABLE_PROJECTS="clang;lld" \
-    -DLLVM_BUILD_TOOLS=OFF -DLLVM_BUILD_EXAMPLES=OFF \
+    -DLLVM_BUILD_TOOLS=OFF -DLLVM_INCLUDE_TOOLS=OFF \
+    -DCLANG_BUILD_TOOLS=OFF -DLLVM_BUILD_EXAMPLES=OFF \
     -DLLVM_BUILD_TESTS=OFF -DLLVM_INCLUDE_TESTS=OFF \
     -DLLVM_INCLUDE_BENCHMARKS=OFF \
     -DCLANG_INCLUDE_TESTS=OFF \
