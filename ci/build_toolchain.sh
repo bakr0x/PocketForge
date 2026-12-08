@@ -4,13 +4,21 @@
 # and package a toolchain tarball + SDK bundle from the same Xcode.
 # See docs/SWIFT_SPIKE_PLAN.md §2 and §4 (Workflow A).
 #
-# HONEST STATUS: never run yet. This is the long pole of the spike;
-# expect days of CI iteration, mostly waiting on ~70-minute cold builds.
-# TODO(ci-iteration) marks the spots most likely to need fixes against
-# the pinned refs. Change one variable per iteration.
+# Product path (settled): direct-CMake static libraries, in-process
+# performFrontend. NOT build-script cross-hosts (compile-proof only).
+#
+# HONEST STATUS: first Codemagic run died resolving the paired LLVM ref
+# (wrong update-checkout-config.json path). Audited + fixed 2026-12-08:
+# config path, companion refs from the same scheme, cmark pre-build
+# (Swift's CMake does find_package(cmark-gfm), it does not build cmark
+# from SWIFT_PATH_TO_CMARK_SOURCE), CMARK_TESTS=OFF, real stdlib/overlay
+# option names, BOOTSTRAPPING_MODE (not SWIFT_*), host bootstrapping
+# archives excluded from the merge. Still never run end-to-end;
+# TODO(ci-iteration) marks remaining unknowns.
 set -euo pipefail
 
 stage() { echo ""; echo "=== [toolchain] $* ==="; }
+die() { echo "ERROR: $*" >&2; exit 1; }
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${PF_WORK:-$REPO_ROOT/toolchain-work}"
@@ -29,19 +37,30 @@ LLVM_REF="${PF_LLVM_REF:-}"
 mkdir -p "$SRC" "$ARTIFACTS"
 
 stage "record runner toolchain identity (triple evidence)"
+uname -a
 xcodebuild -version
 SDK_PATH="$(xcrun --sdk iphoneos --show-sdk-path)"
 SDK_VERSION="$(xcrun --sdk iphoneos --show-sdk-version)"
+SWIFTC_PATH="$(xcrun -f swiftc)"
 SWIFTC_VERSION="$(xcrun swiftc --version | head -1)"
 echo "SDK: $SDK_PATH ($SDK_VERSION)"
-echo "swiftc: $SWIFTC_VERSION"
+echo "swiftc: $SWIFTC_PATH"
+echo "swiftc version: $SWIFTC_VERSION"
 echo "swift ref: $SWIFT_REF"
+echo "cmake: $(cmake --version | head -1)"
+echo "ninja: $(ninja --version)"
+echo "python3: $(python3 --version 2>&1)"
+echo "git: $(git --version)"
+df -h "$WORK" | tail -1
+[ -d "$SDK_PATH" ] || die "iPhoneOS SDK not found at $SDK_PATH"
 
-clone_pinned() { # repo ref dest
+clone_pinned() { # repo ref dest -> prints commit on stdout, logs to stderr
     if [ -d "$3/.git" ]; then
-        echo "already cloned: $3"
+        echo "already cloned: $3 (want ref $2)" >&2
+        git -C "$3" remote -v | head -2 >&2
     else
-        git clone --depth 1 --branch "$2" "$1" "$3"
+        git clone --depth 1 --single-branch --branch "$2" "$1" "$3" >&2 \
+            || die "clone failed: $1 @ $2 -> $3"
     fi
     git -C "$3" rev-parse HEAD
 }
@@ -50,34 +69,113 @@ stage "clone pinned swiftlang/swift"
 SWIFT_COMMIT="$(clone_pinned "$SWIFT_REPO" "$SWIFT_REF" "$SRC/swift")"
 echo "swift commit: $SWIFT_COMMIT"
 
-if [ -z "$LLVM_REF" ]; then
-    stage "resolve paired llvm-project ref from update-checkout-config.json"
-    # TODO(ci-iteration): config schema keys vary by release; this reads
-    # the branch-schemes entry for our Swift ref and falls back loudly.
-    LLVM_REF="$(python3 - "$SRC/swift/utils/update-checkout-config.json" "$SWIFT_REF" <<'PY'
-import json, sys
-cfg = json.load(open(sys.argv[1]))
-want = sys.argv[2]
-for scheme in cfg.get("branch-schemes", {}).values():
-    repos = scheme.get("repos", {})
-    if repos.get("swift", {}).get("branch") == want:
-        print(repos["llvm-project"]["branch"]); break
-else:
-    print("swift/release/6.2")  # fallback; recorded in manifest
+stage "resolve paired refs from update-checkout-config.json"
+# Real location in release/6.2: utils/update_checkout/update-checkout-config.json
+# (underscore dir). Search candidates so a future move fails with a
+# listing instead of a bare FileNotFoundError. Resolves llvm-project
+# AND the companion repos from the same branch scheme; env vars
+# PF_LLVM_REF / PF_CMARK_REF / PF_SWIFT_SYNTAX_REF /
+# PF_STRING_PROCESSING_REF override individual refs.
+REFS_ENV="$WORK/refs.env"
+python3 - "$SRC/swift" "$SWIFT_REF" > "$REFS_ENV" <<'PY'
+import json, os, sys
+swift_dir, want = sys.argv[1], sys.argv[2]
+candidates = [
+    "utils/update_checkout/update-checkout-config.json",
+    "utils/update-checkout-config.json",
+    "utils/update_checkout/update_checkout_config.json",
+]
+path = next((os.path.join(swift_dir, c) for c in candidates
+             if os.path.isfile(os.path.join(swift_dir, c))), None)
+if path is None:
+    print("ERROR: update-checkout-config.json not found. Tried:", file=sys.stderr)
+    for c in candidates:
+        print("  " + os.path.join(swift_dir, c), file=sys.stderr)
+    print("utils/ listing:", file=sys.stderr)
+    for root, dirs, files in os.walk(os.path.join(swift_dir, "utils")):
+        depth = root[len(swift_dir):].count(os.sep)
+        if depth > 3:
+            dirs[:] = []
+            continue
+        for f in sorted(files):
+            if "checkout" in f or f.endswith(".json"):
+                print("  " + os.path.relpath(os.path.join(root, f), swift_dir),
+                      file=sys.stderr)
+    sys.exit(1)
+print(f"# config: {path}", file=sys.stderr)
+cfg = json.load(open(path))
+schemes = cfg.get("branch-schemes", {})
+print(f"# schemes: {sorted(schemes)}", file=sys.stderr)
+
+def ref_of(entry):
+    if isinstance(entry, str):
+        return entry
+    if isinstance(entry, dict):
+        return entry.get("branch") or entry.get("tag")
+    return None
+
+scheme = schemes.get(want)
+if scheme is None:  # match by the swift repo's branch inside the scheme
+    for name, s in schemes.items():
+        if ref_of(s.get("repos", {}).get("swift")) == want:
+            scheme, want = s, name
+            break
+if scheme is None:
+    print(f"ERROR: no branch scheme for {want!r}; schemes={sorted(schemes)}",
+          file=sys.stderr)
+    sys.exit(1)
+repos = scheme.get("repos", {})
+print(f"# scheme {want}: repos={sorted(repos)}", file=sys.stderr)
+# Fallbacks follow the documented conventions (Branches.md:
+# release/x.y -> swift/release/x.y for llvm-project; companions use
+# release/x.y or swift/release/x.y) and are recorded in the manifest.
+fallbacks = {
+    "llvm-project": "swift/" + want,
+    "swift-cmark": want,
+    "swift-syntax": want,
+    "swift-experimental-string-processing": "swift/" + want,
+}
+for repo, var in [("llvm-project", "CFG_LLVM_REF"),
+                  ("swift-cmark", "CFG_CMARK_REF"),
+                  ("swift-syntax", "CFG_SWIFT_SYNTAX_REF"),
+                  ("swift-experimental-string-processing",
+                   "CFG_STRING_PROCESSING_REF")]:
+    ref = ref_of(repos.get(repo)) or fallbacks[repo]
+    src = "config" if ref_of(repos.get(repo)) else "FALLBACK"
+    print(f"# {repo}: {ref} ({src})", file=sys.stderr)
+    print(f"{var}='{ref}'")
 PY
-)"
-    echo "llvm ref: $LLVM_REF"
-fi
+cat "$REFS_ENV"
+# shellcheck disable=SC1090
+. "$REFS_ENV"
+LLVM_REF="${LLVM_REF:-$CFG_LLVM_REF}"
+CMARK_REF="${PF_CMARK_REF:-$CFG_CMARK_REF}"
+SWIFT_SYNTAX_REF="${PF_SWIFT_SYNTAX_REF:-$CFG_SWIFT_SYNTAX_REF}"
+STRING_PROCESSING_REF="${PF_STRING_PROCESSING_REF:-$CFG_STRING_PROCESSING_REF}"
+echo "llvm ref: $LLVM_REF"
+echo "swift-cmark ref: $CMARK_REF"
+echo "swift-syntax ref: $SWIFT_SYNTAX_REF"
+echo "swift-experimental-string-processing ref: $STRING_PROCESSING_REF"
 
 stage "clone pinned llvm-project + frontend companions"
 LLVM_COMMIT="$(clone_pinned "$LLVM_REPO" "$LLVM_REF" "$SRC/llvm-project")"
 echo "llvm commit: $LLVM_COMMIT"
-# Companions the frontend build needs (refs from the same config in
-# principle; branch names follow the swift release branch convention).
-# TODO(ci-iteration): pin exact companion refs from update-checkout-config.
-for repo in swift-cmark swift-syntax swift-experimental-string-processing; do
-    clone_pinned "https://github.com/swiftlang/$repo.git" "$SWIFT_REF" \
-        "$SRC/$repo" || echo "WARN: $repo@$SWIFT_REF clone failed; Swift stage may need it"
+# Companions are required inputs (paths are passed to Swift's CMake);
+# a failed clone must die here with its name, not inside configure.
+CMARK_COMMIT="$(clone_pinned https://github.com/swiftlang/swift-cmark.git \
+    "$CMARK_REF" "$SRC/swift-cmark")"
+echo "swift-cmark commit: $CMARK_COMMIT"
+SYNTAX_COMMIT="$(clone_pinned https://github.com/swiftlang/swift-syntax.git \
+    "$SWIFT_SYNTAX_REF" "$SRC/swift-syntax")"
+echo "swift-syntax commit: $SYNTAX_COMMIT"
+STRING_PROC_COMMIT="$(clone_pinned \
+    https://github.com/swiftlang/swift-experimental-string-processing.git \
+    "$STRING_PROCESSING_REF" "$SRC/swift-experimental-string-processing")"
+echo "string-processing commit: $STRING_PROC_COMMIT"
+for d in llvm-project swift-cmark swift-syntax \
+         swift-experimental-string-processing; do
+    [ -f "$SRC/$d/CMakeLists.txt" ] || \
+        echo "WARN: $SRC/$d has no top-level CMakeLists.txt"
 done
 
 stage "apply numbered patches (toolchain/patches/{llvm,swift}/*.patch)"
@@ -94,28 +192,44 @@ for pair in "llvm:$SRC/llvm-project" "swift:$SRC/swift"; do
 done
 
 JOBS="$(sysctl -n hw.ncpu)"
+# Cap parallelism: linking swiftFrontendTool on a small CI VM OOMs long
+# before it runs out of cores.
+if [ "$JOBS" -gt 6 ]; then JOBS=6; fi
 echo "parallel jobs: $JOBS"
+HOST_ARCH="$(uname -m)"
+echo "host arch: $HOST_ARCH"
 
-stage "Stage A: host tools (llvm-tblgen, clang-tblgen, llvm-ar)"
+stage "Stage A: host tools (llvm-tblgen, clang-tblgen, llvm-ar, llvm-config)"
 cmake -S "$SRC/llvm-project/llvm" -B "$WORK/build-host" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_OSX_ARCHITECTURES="$HOST_ARCH" \
     -DLLVM_ENABLE_PROJECTS="clang" \
     -DLLVM_TARGETS_TO_BUILD="AArch64" \
-    -DLLVM_BUILD_TESTS=OFF -DLLVM_INCLUDE_TESTS=OFF
-cmake --build "$WORK/build-host" --target llvm-tblgen clang-tblgen llvm-ar -j "$JOBS"
+    -DLLVM_BUILD_TESTS=OFF -DLLVM_INCLUDE_TESTS=OFF \
+    -DLLVM_INCLUDE_BENCHMARKS=OFF
+cmake --build "$WORK/build-host" -j "$JOBS" --target \
+    llvm-tblgen clang-tblgen llvm-ar llvm-nm llvm-config
 HOST_BIN="$WORK/build-host/bin"
+ls -lh "$HOST_BIN/llvm-tblgen" "$HOST_BIN/clang-tblgen" "$HOST_BIN/llvm-ar"
+
+# Common cross settings for every arm64-iPhoneOS configure below.
+CROSS_CMAKE=(
+    -DCMAKE_BUILD_TYPE=Release
+    -DCMAKE_SYSTEM_NAME=iOS
+    -DCMAKE_OSX_SYSROOT="$SDK_PATH"
+    -DCMAKE_OSX_ARCHITECTURES=arm64
+    -DCMAKE_OSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET"
+)
 
 stage "Stage B1: cross LLVM/Clang/LLD libraries (arm64 iPhoneOS)"
 cmake -S "$SRC/llvm-project/llvm" -B "$WORK/build-llvm-ios" -G Ninja \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_SYSTEM_NAME=iOS \
-    -DCMAKE_OSX_SYSROOT="$SDK_PATH" \
-    -DCMAKE_OSX_ARCHITECTURES=arm64 \
-    -DCMAKE_OSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
+    "${CROSS_CMAKE[@]}" \
     -DLLVM_TARGETS_TO_BUILD="AArch64" \
     -DLLVM_ENABLE_PROJECTS="clang;lld" \
     -DLLVM_BUILD_TOOLS=OFF -DLLVM_BUILD_EXAMPLES=OFF \
     -DLLVM_BUILD_TESTS=OFF -DLLVM_INCLUDE_TESTS=OFF \
+    -DLLVM_INCLUDE_BENCHMARKS=OFF \
+    -DCLANG_INCLUDE_TESTS=OFF \
     -DLLVM_ENABLE_ASSERTIONS=OFF \
     -DLLVM_TABLEGEN="$HOST_BIN/llvm-tblgen" \
     -DCLANG_TABLEGEN="$HOST_BIN/clang-tblgen" \
@@ -126,50 +240,119 @@ cmake --build "$WORK/build-llvm-ios" -j "$JOBS" --target \
     clangCodeGen clangFrontend clangFrontendTool clangDriver \
     clangSerialization clangSema clangParse clangAST clangLex clangBasic \
     clangDependencyScanning lldMachO lldCommon LLVMOrcJIT
+echo "llvm/clang/lld archives:"
+find "$WORK/build-llvm-ios/lib" -name '*.a' | sort
+
+stage "Stage B1.5: cross swift-cmark (static, tests OFF) + install"
+# Swift's CMake does find_package(cmark-gfm CONFIG REQUIRED) unless cmark
+# is an LLVM external project; it does NOT build cmark from source via
+# SWIFT_PATH_TO_CMARK_SOURCE (that option does not exist). So pre-build
+# and install it, then point CMAKE_PREFIX_PATH at the install tree.
+# CMARK_TESTS=OFF is load-bearing: api_test is an executable and cannot
+# cross-build for iOS (option(CMARK_TESTS ... ON) upstream).
+CMARK_INSTALL="$WORK/cmark-install"
+cmake -S "$SRC/swift-cmark" -B "$WORK/build-cmark-ios" -G Ninja \
+    "${CROSS_CMAKE[@]}" \
+    -DCMAKE_INSTALL_PREFIX="$CMARK_INSTALL" \
+    -DBUILD_SHARED_LIBS=OFF \
+    -DBUILD_TESTING=OFF \
+    -DCMARK_TESTS=OFF \
+    -DCMARK_SHARED=OFF \
+    -DCMARK_STATIC=ON
+echo "cmark cache check (CMARK_TESTS must be OFF):"
+grep -E '^CMARK_(TESTS|STATIC|SHARED):' \
+    "$WORK/build-cmark-ios/CMakeCache.txt" || true
+cmake --build "$WORK/build-cmark-ios" -j "$JOBS"
+cmake --install "$WORK/build-cmark-ios"
+echo "cmark install tree:"
+find "$CMARK_INSTALL" -name '*.a' -o -name '*cmark*config*.cmake' | sort
+find "$CMARK_INSTALL" -name '*.a' | grep -q . \
+    || die "cmark install produced no static archives"
 
 stage "Stage B2: cross Swift frontend libraries (arm64 iPhoneOS)"
+# Bootstrapping: Swift-in-Swift modules are cross-compiled by a host
+# swiftc. HOSTTOOLS needs the Xcode Swift to match the checkout;
+# BOOTSTRAPPING-WITH-HOSTLIBS is the safe macOS default when it does
+# not. CMake variable is BOOTSTRAPPING_MODE (uppercase values), not
+# SWIFT_BOOTSTRAPPING_MODE. Override with PF_BOOTSTRAPPING_MODE.
+if [ -n "${PF_BOOTSTRAPPING_MODE:-}" ]; then
+    BOOTSTRAPPING_MODE="$PF_BOOTSTRAPPING_MODE"
+elif echo "$SWIFTC_VERSION" | grep -q "Swift version ${SWIFT_REF#release/}"; then
+    BOOTSTRAPPING_MODE="HOSTTOOLS"
+else
+    BOOTSTRAPPING_MODE="BOOTSTRAPPING-WITH-HOSTLIBS"
+fi
+echo "BOOTSTRAPPING_MODE=$BOOTSTRAPPING_MODE (host swiftc: $SWIFTC_VERSION)"
 # TODO(ci-iteration): this configure is the fragile part. Swift's CMake
 # assumes a runnable host in places; expect to disable features via
 # options/patches as errors name them. No stdlib (SDK bundle supplies
 # it), no SourceKit/SwiftPM/REPL/tests/swift-driver (plan §2.5).
+# NOTE: SWIFT_BUILD_STDLIB / SWIFT_BUILD_SDK_OVERLAY are derived
+# variables, not options; the real switches are the DYNAMIC/STATIC
+# pairs below. String-processing source var is
+# EXPERIMENTAL_STRING_PROCESSING_SOURCE_DIR (no SWIFT_PATH_TO_ prefix).
 cmake -S "$SRC/swift" -B "$WORK/build-swift-ios" -G Ninja \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_SYSTEM_NAME=iOS \
-    -DCMAKE_OSX_SYSROOT="$SDK_PATH" \
-    -DCMAKE_OSX_ARCHITECTURES=arm64 \
-    -DCMAKE_OSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
+    "${CROSS_CMAKE[@]}" \
+    -DCMAKE_Swift_COMPILER="$SWIFTC_PATH" \
+    -DCMAKE_PREFIX_PATH="$CMARK_INSTALL" \
+    -DCMARK_TESTS=OFF \
     -DLLVM_DIR="$WORK/build-llvm-ios/lib/cmake/llvm" \
     -DClang_DIR="$WORK/build-llvm-ios/lib/cmake/clang" \
     -DSWIFT_PATH_TO_LLVM_SOURCE="$SRC/llvm-project" \
     -DSWIFT_PATH_TO_LLVM_BUILD="$WORK/build-llvm-ios" \
-    -DSWIFT_PATH_TO_CMARK_SOURCE="$SRC/swift-cmark" \
     -DSWIFT_PATH_TO_SWIFT_SYNTAX_SOURCE="$SRC/swift-syntax" \
-    -DSWIFT_PATH_TO_STRING_PROCESSING_SOURCE="$SRC/swift-experimental-string-processing" \
-    -DSWIFT_BUILD_STDLIB=OFF \
-    -DSWIFT_BUILD_SDK_OVERLAY=OFF \
+    -DEXPERIMENTAL_STRING_PROCESSING_SOURCE_DIR="$SRC/swift-experimental-string-processing" \
+    -DSWIFT_HOST_VARIANT_SDK=IOS \
+    -DSWIFT_HOST_VARIANT_ARCH=arm64 \
+    -DBOOTSTRAPPING_MODE="$BOOTSTRAPPING_MODE" \
+    -DSWIFT_NATIVE_SWIFT_TOOLS_PATH="$(dirname "$SWIFTC_PATH")" \
+    -DSWIFT_NATIVE_LLVM_TOOLS_PATH="$HOST_BIN" \
+    -DSWIFT_NATIVE_CLANG_TOOLS_PATH="$HOST_BIN" \
+    -DSWIFT_BUILD_DYNAMIC_STDLIB=OFF \
+    -DSWIFT_BUILD_STATIC_STDLIB=OFF \
+    -DSWIFT_BUILD_DYNAMIC_SDK_OVERLAY=OFF \
+    -DSWIFT_BUILD_STATIC_SDK_OVERLAY=OFF \
     -DSWIFT_INCLUDE_TESTS=OFF \
+    -DSWIFT_INCLUDE_TEST_BINARIES=OFF \
+    -DSWIFT_INCLUDE_DOCS=OFF \
     -DSWIFT_BUILD_SOURCEKIT=OFF \
-    -DSWIFT_ENABLE_EXPERIMENTAL_CONCURRENCY=ON \
+    -DSWIFT_BUILD_SWIFT_SYNTAX=ON \
+    -DSWIFT_ENABLE_EXPERIMENTAL_STRING_PROCESSING=ON \
     -DLLVM_TABLEGEN="$HOST_BIN/llvm-tblgen" \
-    -DCLANG_TABLEGEN="$HOST_BIN/clang-tblgen"
+    -DCLANG_TABLEGEN="$HOST_BIN/clang-tblgen" \
+    -DBUILD_SHARED_LIBS=OFF
+echo "swift configure done; cache spot-checks:"
+grep -E '^(BOOTSTRAPPING_MODE|SWIFT_HOST_VARIANT_SDK|CMARK_TESTS):' \
+    "$WORK/build-swift-ios/CMakeCache.txt" || true
 # Take the closure Ninja computes from swiftFrontendTool rather than a
 # hand list that rots (plan §2.2). Building the tool target also links an
 # iOS swift-frontend executable we never run; if that link is the thing
 # that fails, switch to the library targets it depends on.
 cmake --build "$WORK/build-swift-ios" -j "$JOBS" --target swiftFrontendTool
+echo "swift archives (excluding host bootstrapping dirs):"
+find "$WORK/build-swift-ios/lib" -name '*.a' \
+    -not -path '*/bootstrapping*' | sort
 
 stage "merge static archives into libPocketForgeToolchain.a (llvm-ar MRI)"
 # Do NOT use libtool -static: it de-duplicates members by name and
-# silently drops objects (plan §2.3).
+# silently drops objects (plan §2.3). Exclude host bootstrapping
+# archives (macOS objects) and test archives from the iOS merge.
 TOOLCHAIN_OUT="$WORK/toolchain-out"
 mkdir -p "$TOOLCHAIN_OUT/include-generated" "$TOOLCHAIN_OUT/include"
+ARCHIVE_LIST="$WORK/archives.txt"
+{
+    find "$WORK/build-llvm-ios/lib" -name '*.a'
+    find "$CMARK_INSTALL/lib" -name '*.a' 2>/dev/null || true
+    find "$WORK/build-swift-ios/lib" -name '*.a' \
+        -not -path '*/bootstrapping*'
+} | grep -v -i 'test' | sort -u > "$ARCHIVE_LIST"
+echo "archives to merge ($(wc -l < "$ARCHIVE_LIST" | tr -d ' ')):"
+cat "$ARCHIVE_LIST"
+[ -s "$ARCHIVE_LIST" ] || die "no archives found to merge"
 MRI="$WORK/merge.mri"
 {
     echo "CREATE $TOOLCHAIN_OUT/libPocketForgeToolchain.a"
-    find "$WORK/build-llvm-ios/lib" "$WORK/build-swift-ios/lib" \
-        -name '*.a' | sort | while read -r archive; do
-        echo "ADDLIB $archive"
-    done
+    while read -r archive; do echo "ADDLIB $archive"; done < "$ARCHIVE_LIST"
     echo "SAVE"
     echo "END"
 } > "$MRI"
@@ -177,9 +360,8 @@ INPUT_MEMBERS=0
 while read -r archive; do
     n="$("$HOST_BIN/llvm-ar" t "$archive" | wc -l | tr -d ' ')"
     INPUT_MEMBERS=$((INPUT_MEMBERS + n))
-done <<EOF
-$(find "$WORK/build-llvm-ios/lib" "$WORK/build-swift-ios/lib" -name '*.a' | sort)
-EOF
+done < "$ARCHIVE_LIST"
+rm -f "$TOOLCHAIN_OUT/libPocketForgeToolchain.a"
 "$HOST_BIN/llvm-ar" -M < "$MRI"
 MERGED_MEMBERS="$("$HOST_BIN/llvm-ar" t "$TOOLCHAIN_OUT/libPocketForgeToolchain.a" | wc -l | tr -d ' ')"
 echo "archive members: inputs=$INPUT_MEMBERS merged=$MERGED_MEMBERS"
@@ -191,14 +373,25 @@ ls -lh "$TOOLCHAIN_OUT/libPocketForgeToolchain.a"
 stage "stage headers (two roots; include-generated searched first)"
 # swift/bridging collision (plan §2.4): generated headers and source
 # headers must never merge into one tree on a case-insensitive fs.
-cp -R "$WORK/build-llvm-ios/include/." "$TOOLCHAIN_OUT/include-generated/" 2>/dev/null || true
-cp -R "$WORK/build-swift-ios/include/." "$TOOLCHAIN_OUT/include-generated/" 2>/dev/null || true
+for gen in "$WORK/build-llvm-ios/include" "$WORK/build-swift-ios/include"; do
+    if [ -d "$gen" ]; then
+        cp -R "$gen/." "$TOOLCHAIN_OUT/include-generated/"
+    else
+        echo "WARN: generated include dir missing: $gen"
+    fi
+done
 for src in "$SRC/llvm-project/llvm/include" \
            "$SRC/llvm-project/clang/include" \
            "$SRC/llvm-project/lld/include" \
-           "$SRC/swift/include"; do
-    cp -R "$src/." "$TOOLCHAIN_OUT/include/"
+           "$SRC/swift/include" \
+           "$CMARK_INSTALL/include"; do
+    if [ -d "$src" ]; then
+        cp -R "$src/." "$TOOLCHAIN_OUT/include/"
+    else
+        echo "WARN: header source dir missing: $src"
+    fi
 done
+echo "staged headers: generated=$(find "$TOOLCHAIN_OUT/include-generated" -type f | wc -l | tr -d ' ') source=$(find "$TOOLCHAIN_OUT/include" -type f | wc -l | tr -d ' ')"
 
 stage "force-load link check (cheapest missing-library detector)"
 # Link the real bridge object against the merged archive, force-loaded,
@@ -231,6 +424,13 @@ llvm_commit=$LLVM_COMMIT
 llvm_ref=$LLVM_REF
 swift_commit=$SWIFT_COMMIT
 swift_ref=$SWIFT_REF
+cmark_commit=$CMARK_COMMIT
+cmark_ref=$CMARK_REF
+swift_syntax_commit=$SYNTAX_COMMIT
+swift_syntax_ref=$SWIFT_SYNTAX_REF
+string_processing_commit=$STRING_PROC_COMMIT
+string_processing_ref=$STRING_PROCESSING_REF
+bootstrapping_mode=$BOOTSTRAPPING_MODE
 xcode=$(xcodebuild -version | head -1)
 sdk_version=$SDK_VERSION
 swiftc=$SWIFTC_VERSION
@@ -244,6 +444,7 @@ shasum -a 256 "$TARBALL" | tee "$TARBALL.sha256"
 ls -lh "$TARBALL"
 
 stage "SDK bundle from the same Xcode (triple consistency by construction)"
+echo "NOTE: bundle swift-version=${PF_SWIFT_VERSION:-6.2} vs runner swiftc: $SWIFTC_VERSION"
 python3 "$REPO_ROOT/tools/make_sdk_bundle.py" "$SDK_PATH" \
     --sdk-version "$SDK_VERSION" \
     --swift-version "${PF_SWIFT_VERSION:-6.2}" \
