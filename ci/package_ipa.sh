@@ -56,7 +56,8 @@ xcodebuild \
     -configuration Release \
     -sdk iphoneos \
     -destination 'generic/platform=iOS' \
-    -derivedDataPath "$DERIVED" \
+    SYMROOT="$DERIVED/Build/Products" \
+    OBJROOT="$DERIVED/Build/Intermediates" \
     CODE_SIGNING_ALLOWED=NO \
     CODE_SIGNING_REQUIRED=NO \
     ${EXTRA_SETTINGS[@]+"${EXTRA_SETTINGS[@]}"} \
