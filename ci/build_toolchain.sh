@@ -36,6 +36,12 @@ LLVM_REF="${PF_LLVM_REF:-}"
 
 mkdir -p "$SRC" "$ARTIFACTS"
 
+stage "ensure build tools (Codemagic macOS image has no ninja)"
+if ! command -v ninja >/dev/null 2>&1; then
+    brew install ninja || die "brew install ninja failed"
+fi
+command -v cmake >/dev/null 2>&1 || brew install cmake || die "cmake unavailable"
+
 stage "record runner toolchain identity (triple evidence)"
 uname -a
 xcodebuild -version
