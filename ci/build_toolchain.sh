@@ -343,7 +343,8 @@ cmake -S "$SRC/swift" -B "$WORK/build-swift-ios" -G Ninja \
     -DSWIFT_PATH_TO_LLVM_SOURCE="$SRC/llvm-project" \
     -DSWIFT_PATH_TO_LLVM_BUILD="$WORK/build-llvm-ios" \
     -DSWIFT_PATH_TO_SWIFT_SYNTAX_SOURCE="$SRC/swift-syntax" \
-    -DEXPERIMENTAL_STRING_PROCESSING_SOURCE_DIR="$SRC/swift-experimental-string-processing" \
+    -DSWIFT_PATH_TO_STRING_PROCESSING_SOURCE="$SRC/swift-experimental-string-processing" \
+    -DSWIFT_BUILD_REGEX_PARSER_IN_COMPILER=ON \
     -DSWIFT_DARWIN_DEPLOYMENT_VERSION_IOS="$DEPLOYMENT_TARGET" \
     -DSWIFT_DEPLOYMENT_VERSION_IOS="$DEPLOYMENT_TARGET" \
     -DSWIFT_HOST_VARIANT_SDK=IOS \
