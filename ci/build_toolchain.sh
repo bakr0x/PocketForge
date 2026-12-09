@@ -305,7 +305,9 @@ echo "BOOTSTRAPPING_MODE=$BOOTSTRAPPING_MODE (host swiftc: $SWIFTC_VERSION)"
 # SwiftScan configure hard-fails when no early SwiftDriver build exists
 # (we call performFrontend in-process; no driver/symlinks needed).
 # Downgrade that one fatal to a status message in the cloned tree.
-SWIFTSCAN_CMAKE="$SRC/swift/stdlib/public/SwiftScan/CMakeLists.txt"
+SWIFTSCAN_CMAKE="$(grep -rl "early SwiftDriver build found" "$SRC/swift" --include='CMakeLists.txt' | head -1)"
+echo "SwiftScan cmake: ${SWIFTSCAN_CMAKE:-NOT FOUND}"
+[ -n "$SWIFTSCAN_CMAKE" ] || die "SwiftScan CMakeLists not found under $SRC/swift"
 grep -n -B3 -A3 "early SwiftDriver" "$SWIFTSCAN_CMAKE" || true
 python3 - "$SWIFTSCAN_CMAKE" <<'PYEOF'
 import re, sys
