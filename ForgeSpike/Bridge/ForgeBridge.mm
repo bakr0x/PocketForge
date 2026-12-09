@@ -129,10 +129,13 @@ void pf_free_string(char *s) { std::free(s); }
 // need adjustment against the pinned refs (docs/SWIFT_SPIKE_PLAN.md §2.1).
 // ---------------------------------------------------------------------------
 
+// ObjC++ predefines IBAction/IBOutlet macros that collide with clang's
+// generated AttrList.inc/Attrs.inc identifiers.
+#undef IBAction
+#undef IBOutlet
 #include "clang/CodeGen/CodeGenAction.h"
 #include "clang/Frontend/CompilerInstance.h"
 #include "clang/Frontend/CompilerInvocation.h"
-#include "clang/Frontend/DiagnosticPrinter.h"
 #include "llvm/Support/raw_ostream.h"
 
 #include "lld/Common/Driver.h"
