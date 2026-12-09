@@ -302,6 +302,21 @@ echo "BOOTSTRAPPING_MODE=$BOOTSTRAPPING_MODE (host swiftc: $SWIFTC_VERSION)"
 # variables, not options; the real switches are the DYNAMIC/STATIC
 # pairs below. String-processing source var is
 # EXPERIMENTAL_STRING_PROCESSING_SOURCE_DIR (no SWIFT_PATH_TO_ prefix).
+# SwiftScan configure hard-fails when no early SwiftDriver build exists
+# (we call performFrontend in-process; no driver/symlinks needed).
+# Downgrade that one fatal to a status message in the cloned tree.
+SWIFTSCAN_CMAKE="$SRC/swift/stdlib/public/SwiftScan/CMakeLists.txt"
+grep -n -B3 -A3 "early SwiftDriver" "$SWIFTSCAN_CMAKE" || true
+python3 - "$SWIFTSCAN_CMAKE" <<'PYEOF'
+import re, sys
+p = sys.argv[1]
+s = open(p).read()
+s2 = re.sub(r'message\(FATAL_ERROR([^)]*early SwiftDriver)',
+            r'message(STATUS\1', s)
+print("SwiftScan fatal downgraded:", s != s2)
+open(p, 'w').write(s2)
+PYEOF
+
 echo "cmark install tree before Swift configure:"
 find "$CMARK_INSTALL" | sort | head -50
 CMARK_CONFIG_DIR="$(dirname "$(find "$CMARK_INSTALL" -name 'cmark-gfm-config.cmake' -o -name 'cmark-gfmConfig.cmake' | head -1)")"
