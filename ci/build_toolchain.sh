@@ -288,7 +288,7 @@ stage "Stage B2: cross Swift frontend libraries (arm64 iPhoneOS)"
 # SWIFT_BOOTSTRAPPING_MODE. Override with PF_BOOTSTRAPPING_MODE.
 if [ -n "${PF_BOOTSTRAPPING_MODE:-}" ]; then
     BOOTSTRAPPING_MODE="$PF_BOOTSTRAPPING_MODE"
-elif echo "$SWIFTC_VERSION" | grep -q "Swift version ${SWIFT_REF#release/}"; then
+elif echo "$SWIFTC_VERSION" | grep -q "Swift version $(echo "${SWIFT_REF#release/}" | sed 's/\.x$//')"; then
     BOOTSTRAPPING_MODE="HOSTTOOLS"
 else
     BOOTSTRAPPING_MODE="BOOTSTRAPPING-WITH-HOSTLIBS"
