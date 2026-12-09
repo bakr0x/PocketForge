@@ -418,7 +418,10 @@ ls -lh "$TOOLCHAIN_OUT/libPocketForgeToolchain.a"
 stage "stage headers (two roots; include-generated searched first)"
 # swift/bridging collision (plan §2.4): generated headers and source
 # headers must never merge into one tree on a case-insensitive fs.
-for gen in "$WORK/build-llvm-ios/include" "$WORK/build-swift-ios/include"; do
+for gen in "$WORK/build-llvm-ios/include" \
+           "$WORK/build-llvm-ios/tools/clang/include" \
+           "$WORK/build-llvm-ios/tools/lld/include" \
+           "$WORK/build-swift-ios/include"; do
     if [ -d "$gen" ]; then
         cp -R "$gen/." "$TOOLCHAIN_OUT/include-generated/"
     else
