@@ -316,6 +316,9 @@ cmake -S "$SRC/swift" -B "$WORK/build-swift-ios" -G Ninja \
     -Dcmark-gfm_DIR="$CMARK_CONFIG_DIR" \
     -DCMAKE_FIND_ROOT_PATH="$CMARK_INSTALL" \
     -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH \
+    -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=BOTH \
+    -DSWIFT_ENABLE_DISPATCH=OFF \
+    -DUUID_LIBRARY="$SDK_PATH/usr/lib/libSystem.tbd" \
     -DCMARK_TESTS=OFF \
     -DLLVM_DIR="$WORK/build-llvm-ios/lib/cmake/llvm" \
     -DClang_DIR="$WORK/build-llvm-ios/lib/cmake/clang" \
