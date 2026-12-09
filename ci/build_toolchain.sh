@@ -29,7 +29,7 @@ DEPLOYMENT_TARGET="${PF_DEPLOYMENT_TARGET:-17.0}"
 # main. Defaults match SDKManager's expected Swift 6.2 / LLVM 21; if the
 # runner Xcode ships a different Swift, S1 will say so and these move.
 SWIFT_REPO="${PF_SWIFT_REPO:-https://github.com/swiftlang/swift.git}"
-SWIFT_REF="${PF_SWIFT_REF:-release/6.2}"
+SWIFT_REF="${PF_SWIFT_REF:-release/6.4.x}"
 LLVM_REPO="${PF_LLVM_REPO:-https://github.com/swiftlang/llvm-project.git}"
 # Empty = read the paired branch from Swift's update-checkout-config.json.
 LLVM_REF="${PF_LLVM_REF:-}"
