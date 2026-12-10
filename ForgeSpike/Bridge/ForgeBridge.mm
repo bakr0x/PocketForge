@@ -137,6 +137,8 @@ void pf_free_string(char *s) { std::free(s); }
 #include "clang/CodeGen/CodeGenAction.h"
 #include "clang/Frontend/CompilerInstance.h"
 #include "clang/Frontend/CompilerInvocation.h"
+#include "clang/Basic/Diagnostic.h"
+#include "clang/Basic/DiagnosticOptions.h"
 #include "llvm/Support/raw_ostream.h"
 
 #include "lld/Common/Driver.h"
@@ -153,7 +155,7 @@ LLD_HAS_DRIVER(mach_o)
 #undef IBAction
 #undef IBOutlet
 #undef IBInspectable
-#include "swift/Frontend/Frontend.h"
+#include "swift/FrontendTool/FrontendTool.h"
 
 #include <vector>
 
@@ -165,10 +167,9 @@ extern "C" int pf_clang_compile_c(const char *sourcePath,
     int result = 1;
     {
         using namespace clang;
-        CompilerInstance instance;
-        instance.createDiagnostics();
-        // Diagnostics go to stderr, which the capture above redirects.
         auto invocation = std::make_shared<CompilerInvocation>();
+        DiagnosticsEngine diags(new DiagnosticIDs(),
+                                new DiagnosticOptions());
         std::vector<const char *> args = {
             "-target", "arm64-apple-ios17.0",
             "-isysroot", sysrootPath,
@@ -178,9 +179,9 @@ extern "C" int pf_clang_compile_c(const char *sourcePath,
         // TODO(ci-iteration): CreateFromArgs signature (ArrayRef<const
         // char*> + DiagnosticsEngine&) is stable in recent clang; older
         // refs want (CompilerInvocation&, ArrayRef, DiagnosticsEngine&).
-        if (CompilerInvocation::CreateFromArgs(*invocation, args,
-                                               instance.getDiagnostics())) {
-            instance.setInvocation(std::move(invocation));
+        if (CompilerInvocation::CreateFromArgs(*invocation, args, diags)) {
+            CompilerInstance instance(std::move(invocation));
+            instance.createDiagnostics();
             EmitObjAction action;
             result = instance.ExecuteAction(action) ? 0 : 1;
         }
@@ -200,8 +201,7 @@ extern "C" int pf_swift_frontend(const char *const *args, int argCount,
     // lookup of the host binary — pass this function's address.
     int result = swift::performFrontend(
         argv, "swift-frontend",
-        reinterpret_cast<void *>(&pf_swift_frontend),
-        llvm::errs(), llvm::errs());
+        reinterpret_cast<void *>(&pf_swift_frontend), nullptr);
     setDiagnostics(diagnosticsOut, capture.finish());
     return result;
 }
@@ -217,7 +217,7 @@ extern "C" int pf_lld_link(const char *const *args, int argCount,
     // Mach-O driver only: the toolchain build does not build the ELF/COFF
     // lld drivers (AArch64 + Darwin only, plan §2.2).
     lld::Result r = lld::lldMain(argv, llvm::outs(), llvm::errs(),
-                                 {{lld::Darwin, &lld::macho::link}});
+                                 {{lld::Darwin, &lld::mach_o::link}});
     setDiagnostics(diagnosticsOut, capture.finish());
     return r.retCode;
 }
