@@ -439,6 +439,14 @@ for src in "$SRC/llvm-project/llvm/include" \
         echo "WARN: header source dir missing: $src"
     fi
 done
+# Swift shims headers live outside swift/include in the source tree.
+if [ -d "$SRC/swift/stdlib/public/SwiftShims/swift/shims" ]; then
+    mkdir -p "$TOOLCHAIN_OUT/include/swift/shims"
+    cp -R "$SRC/swift/stdlib/public/SwiftShims/swift/shims/." \
+        "$TOOLCHAIN_OUT/include/swift/shims/"
+else
+    echo "WARN: SwiftShims headers missing"
+fi
 echo "staged headers: generated=$(find "$TOOLCHAIN_OUT/include-generated" -type f | wc -l | tr -d ' ') source=$(find "$TOOLCHAIN_OUT/include" -type f | wc -l | tr -d ' ')"
 
 stage "force-load link check (cheapest missing-library detector)"

@@ -133,6 +133,7 @@ void pf_free_string(char *s) { std::free(s); }
 // generated AttrList.inc/Attrs.inc identifiers.
 #undef IBAction
 #undef IBOutlet
+#undef IBInspectable
 #include "clang/CodeGen/CodeGenAction.h"
 #include "clang/Frontend/CompilerInstance.h"
 #include "clang/Frontend/CompilerInvocation.h"
@@ -149,6 +150,9 @@ LLD_HAS_DRIVER(mach_o)
 //                       llvm::raw_ostream &PrintStats,
 //                       llvm::raw_ostream &PrintDiags, ...)
 // in namespace swift, with trailing parameters varying by release.
+#undef IBAction
+#undef IBOutlet
+#undef IBInspectable
 #include "swift/Frontend/Frontend.h"
 
 #include <vector>
