@@ -127,6 +127,7 @@ final class SpikeRunner: ObservableObject {
                 moduleName: "Trivial", sdkURL: sdkURL,
                 sources: [srcDir.appendingPathComponent("Trivial.swift")],
                 objectOutput: trivialO, moduleOutput: nil)
+            log("frontend args: \(args.joined(separator: " "))")
             let (code, diags) = Self.callSwiftFrontend(args)
             log("gate=S1 exit=\(code) diagBytes=\(diags.utf8.count)")
             logDiagnostics(diags)
@@ -221,6 +222,8 @@ final class SpikeRunner: ObservableObject {
             "-sdk", sdkURL.path,
             "-resource-dir",
             sdkURL.appendingPathComponent("usr/lib/swift").path,
+            "-Xcc", "-fmodule-map-file=" + sdkURL.path + "/usr/lib/swift/shims/module.modulemap",
+            "-Xcc", "-I" + sdkURL.path + "/usr/lib/swift/shims",
             "-o", objectOutput.path,
         ]
         if let moduleOutput {
@@ -256,7 +259,7 @@ final class SpikeRunner: ObservableObject {
         args += ["-L\(swiftStatic.path)",
                  "-lswiftCore", "-lswiftFoundation", "-lswiftDispatch",
                  "-lswiftObjectiveC", "-lswiftos", "-lswiftUIKit",
-                 "-lswiftSwiftUI", "-lswiftCoreGraphics", "-lswiftCombine"]
+                 "-lswiftCoreGraphics"]
         args += ["-lSystem", "-lobjc", "-lc++"]
         args += ["-o", output.path]
         return args
