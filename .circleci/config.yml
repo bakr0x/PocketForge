@@ -1,0 +1,35 @@
+version: 2.1
+jobs:
+  toolchain:
+    macos:
+      xcode: "27.2"
+    resource_class: m4pro.medium
+    environment:
+      PF_SWIFT_REF: "release/6.4.x"
+      PF_DEPLOYMENT_TARGET: "17.0"
+    steps:
+      - checkout
+      - restore_cache:
+          keys:
+            - toolchain-v1-{{ checksum "ci/build_toolchain.sh" }}
+            - toolchain-v1-
+      - run:
+          name: Cross-build toolchain + SDK bundle
+          no_output_timeout: 120m
+          command: |
+            chmod +x ci/build_toolchain.sh
+            ./ci/build_toolchain.sh
+      - save_cache:
+          key: toolchain-v1-{{ checksum "ci/build_toolchain.sh" }}
+          paths:
+            - toolchain-work/src
+            - toolchain-work/build-host
+            - toolchain-work/build-llvm-ios
+            - toolchain-work/build-cmark-ios
+            - toolchain-work/build-swift-ios
+      - store_artifacts:
+          path: artifacts
+workflows:
+  build-toolchain:
+    jobs:
+      - toolchain
