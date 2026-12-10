@@ -20,6 +20,7 @@ jobs:
             chmod +x ci/build_toolchain.sh
             ./ci/build_toolchain.sh
       - save_cache:
+          when: always
           key: toolchain-v1-{{ checksum "ci/build_toolchain.sh" }}
           paths:
             - toolchain-work/src

@@ -168,8 +168,8 @@ extern "C" int pf_clang_compile_c(const char *sourcePath,
     {
         using namespace clang;
         auto invocation = std::make_shared<CompilerInvocation>();
-        DiagnosticsEngine diags(new DiagnosticIDs(),
-                                new DiagnosticOptions());
+        DiagnosticOptions diagOpts;
+        DiagnosticsEngine diags(new DiagnosticIDs(), diagOpts);
         std::vector<const char *> args = {
             "-target", "arm64-apple-ios17.0",
             "-isysroot", sysrootPath,
