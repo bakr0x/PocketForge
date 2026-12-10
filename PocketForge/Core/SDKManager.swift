@@ -21,12 +21,12 @@ struct SDKBundleDescriptor {
     /// shows these numbers before any download starts.
     static let current = SDKBundleDescriptor(
         downloadURL: URL(string: "https://example.invalid/pocketforge-sdk-27.0-1.tar.gz")!,
-        sdkVersion: "27.0",
+        sdkVersion: "27.2",
         bundleVersion: 1,
         archiveBytes: 200_000_000,
         archiveSHA256: "",
         extractedBytes: 460_000_000,
-        expectedSwiftVersion: "6.2",
+        expectedSwiftVersion: "6.4",
         expectedLLVMVersion: "21")
 }
 
@@ -186,8 +186,18 @@ final class SDKManager: NSObject, ObservableObject {
     /// Sysroot handed to the toolchain (`-isysroot`), once installed.
     /// BuildSession should use this instead of a bundle-relative SDK path.
     var installedSDKURL: URL? {
-        guard let pointer = readCurrentPointer() else { return nil }
-        return sdkRoot.appendingPathComponent(pointer.directory, isDirectory: true)
+        if let pointer = readCurrentPointer() {
+            return sdkRoot.appendingPathComponent(pointer.directory, isDirectory: true)
+        }
+        // Embedded SDK (unpacked into the app bundle at build time):
+        // ready offline on first launch, no download.
+        if let bundled = Bundle.main.resourceURL?
+            .appendingPathComponent("SDK", isDirectory: true),
+           FileManager.default.fileExists(
+               atPath: bundled.appendingPathComponent("usr/lib/swift").path) {
+            return bundled
+        }
+        return nil
     }
 
     private struct CurrentPointer: Codable {

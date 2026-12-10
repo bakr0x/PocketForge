@@ -69,6 +69,23 @@ echo "app: $APP"
 file "$APP/ForgeSpike"
 ls -lh "$APP/ForgeSpike"
 
+if [ "${PF_EMBED_SDK:-0}" = "1" ]; then
+    stage "embed SDK bundle into app"
+    SDK_TARBALL="$(ls "$ARTIFACTS"/pocketforge-sdk-*.tar.gz | head -1)"
+    echo "sdk tarball: $SDK_TARBALL"
+    tar -tzf "$SDK_TARBALL" | head -20
+    SDK_STAGE="$(mktemp -d)"
+    tar -xzf "$SDK_TARBALL" -C "$SDK_STAGE"
+    SDK_SRC="$(find "$SDK_STAGE" -type d -path '*/usr/lib/swift' | head -1)"
+    SDK_SRC="${SDK_SRC%/usr/lib/swift}"
+    test -n "$SDK_SRC" && test -d "$SDK_SRC/usr/lib/swift"
+    echo "sdk root: $SDK_SRC"
+    rm -rf "$APP/SDK"
+    cp -R "$SDK_SRC" "$APP/SDK"
+    du -sh "$APP/SDK"
+    rm -rf "$SDK_STAGE"
+fi
+
 stage "package unsigned IPA"
 STAGING="$(mktemp -d)"
 mkdir -p "$STAGING/Payload"
