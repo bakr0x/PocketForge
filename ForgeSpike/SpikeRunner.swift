@@ -252,7 +252,7 @@ final class SpikeRunner: ObservableObject {
         // Static Swift runtime from the SDK bundle (docs/SDK_BUNDLE.md §2).
         // TODO(spike-iteration): exact archive set is the first thing to
         // adjust from S3 link errors; keep changes one-variable-at-a-time.
-        let swiftStatic = sdkURL.appendingPathComponent("usr/lib/swift_static")
+        let swiftStatic = sdkURL.appendingPathComponent("usr/lib/swift")
         args += ["-L\(swiftStatic.path)",
                  "-lswiftCore", "-lswiftFoundation", "-lswiftDispatch",
                  "-lswiftObjectiveC", "-lswiftos", "-lswiftUIKit",

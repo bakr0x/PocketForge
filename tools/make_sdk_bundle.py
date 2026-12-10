@@ -91,6 +91,8 @@ def keep_file(rel: PurePosixPath) -> bool:
             return suffix == ".tbd"
         area = parts[2]
         if area in {"swift", "swift_static"}:
+            if parts[3:4] == ("shims",):
+                return True
             return suffix in {".tbd", ".swiftinterface", ".swiftmodule",
                               ".swiftdoc", ".a", ".json", ".modulemap"} \
                 or name == "module.modulemap"

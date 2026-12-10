@@ -92,6 +92,12 @@ if [ "${PF_EMBED_SDK:-0}" = "1" ]; then
     cp -R "$CLANG_RESOURCE_DIR/include" \
         "$APP/SDK/usr/lib/swift/clang/$CLANG_VERSION/include"
     ls "$APP/SDK/usr/lib/swift/clang/$CLANG_VERSION/include" | head
+    # Swift shims: bundle only has module.modulemap, none of its headers.
+    SDK_SHIMS="$(xcrun --sdk iphoneos --show-sdk-path)/usr/lib/swift/shims"
+    test -d "$SDK_SHIMS"
+    mkdir -p "$APP/SDK/usr/lib/swift/shims"
+    cp -R "$SDK_SHIMS/." "$APP/SDK/usr/lib/swift/shims/"
+    ls "$APP/SDK/usr/lib/swift/shims" | head
     du -sh "$APP/SDK"
     rm -rf "$SDK_STAGE"
 fi
