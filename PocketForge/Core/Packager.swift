@@ -22,8 +22,10 @@ struct Packager {
         try fm.createDirectory(at: appURL, withIntermediateDirectories: true)
 
         // Executable (left unsigned on purpose — the user signs it).
-        try fm.copyItem(at: input.executableURL,
-                        to: appURL.appendingPathComponent(input.settings.appName))
+        let executableInApp = appURL.appendingPathComponent(input.settings.appName)
+        try fm.copyItem(at: input.executableURL, to: executableInApp)
+        try fm.setAttributes([.posixPermissions: 0o755],
+                             ofItemAtPath: executableInApp.path)
 
         // Resources, flattened into the bundle root.
         for resource in input.resources {
@@ -83,14 +85,16 @@ struct Packager {
 enum ZipWriter {
     static func write(directory: URL, to archiveURL: URL) throws {
         let fm = FileManager.default
-        var entries: [(path: String, data: Data)] = []
+        var entries: [(path: String, data: Data, mode: UInt32)] = []
         let enumerator = fm.enumerator(at: directory,
                                        includingPropertiesForKeys: [.isDirectoryKey])
         while let item = enumerator?.nextObject() as? URL {
             let isDirectory = (try? item.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
             guard !isDirectory else { continue }
             let relative = item.path.replacingOccurrences(of: directory.path + "/", with: "")
-            entries.append((relative, try Data(contentsOf: item)))
+            let perms = (try? fm.attributesOfItem(atPath: item.path))?[.posixPermissions] as? NSNumber
+            let mode: UInt32 = 0o100000 | UInt32(perms?.uint16Value ?? 0o644)
+            entries.append((relative, try Data(contentsOf: item), mode))
         }
         entries.sort { $0.path < $1.path }
 
@@ -118,7 +122,7 @@ enum ZipWriter {
 
             var header = Data()
             header.appendLE(UInt32(0x0201_4b50))      // central directory
-            header.appendLE(UInt16(20)); header.appendLE(UInt16(20))
+            header.appendLE(UInt16(0x0314)); header.appendLE(UInt16(20)) // version made by: Unix
             header.appendLE(UInt16(0)); header.appendLE(UInt16(0))
             header.appendLE(UInt16(0)); header.appendLE(UInt16(0))
             header.appendLE(crc)
@@ -127,7 +131,7 @@ enum ZipWriter {
             header.appendLE(UInt16(name.count))
             header.appendLE(UInt16(0)); header.appendLE(UInt16(0))
             header.appendLE(UInt16(0)); header.appendLE(UInt16(0))
-            header.appendLE(UInt32(0))                // external attributes
+            header.appendLE(entry.mode << 16)         // external attributes
             header.appendLE(offset)
             header.append(name)
             central.append(header)
