@@ -19,6 +19,12 @@ jobs:
           command: |
             chmod +x ci/build_toolchain.sh
             ./ci/build_toolchain.sh
+      - run:
+          name: Build ForgeSpike IPA with toolchain
+          no_output_timeout: 60m
+          command: |
+            chmod +x ci/package_ipa.sh
+            PF_WITH_TOOLCHAIN=1 PF_TOOLCHAIN_DIR="$PWD/toolchain-work/toolchain-out" ./ci/package_ipa.sh
       - save_cache:
           when: always
           key: toolchain-v1-{{ checksum "ci/build_toolchain.sh" }}
