@@ -225,6 +225,19 @@ final class SDKManager: NSObject, ObservableObject {
                .appendingPathComponent(pointer.directory)
                .appendingPathComponent("manifest.json").path) {
             state = .ready(sdkVersion: pointer.sdkVersion)
+        } else if let bundled = Bundle.main.resourceURL?
+            .appendingPathComponent("SDK", isDirectory: true),
+           fm.fileExists(atPath: bundled
+               .appendingPathComponent("usr/lib/swift").path) {
+            // Embedded SDK: ready as-is, version from its own manifest.
+            var version = "27.2"
+            if let data = try? Data(contentsOf: bundled
+                    .appendingPathComponent("manifest.json")),
+               let manifest = try? JSONDecoder().decode(
+                    SDKManifest.self, from: data) {
+                version = manifest.sdkVersion
+            }
+            state = .ready(sdkVersion: version)
         } else {
             state = .notInstalled
         }

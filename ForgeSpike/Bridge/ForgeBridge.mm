@@ -139,6 +139,7 @@ void pf_free_string(char *s) { std::free(s); }
 #include "clang/Frontend/CompilerInvocation.h"
 #include "clang/Basic/Diagnostic.h"
 #include "clang/Basic/DiagnosticOptions.h"
+#include "clang/Frontend/TextDiagnosticPrinter.h"
 #include "llvm/Support/raw_ostream.h"
 
 #include "lld/Common/Driver.h"
@@ -165,11 +166,15 @@ extern "C" int pf_clang_compile_c(const char *sourcePath,
                                   char **diagnosticsOut) {
     StderrCapture capture;
     int result = 1;
+    std::string diagText;
     {
         using namespace clang;
         auto invocation = std::make_shared<CompilerInvocation>();
-        DiagnosticOptions diagOpts;
-        DiagnosticsEngine diags(new DiagnosticIDs(), diagOpts);
+        auto diagOpts = llvm::makeIntrusiveRefCnt<clang::DiagnosticOptions>();
+        auto diagIDs  = llvm::makeIntrusiveRefCnt<clang::DiagnosticIDs>();
+        llvm::raw_string_ostream diagOS(diagText);
+        clang::TextDiagnosticPrinter printer(diagOS, diagOpts.get());
+        clang::DiagnosticsEngine diags(diagIDs, diagOpts, &printer, false);
         std::vector<const char *> args = {
             "-target", "arm64-apple-ios17.0",
             "-isysroot", sysrootPath,
@@ -179,19 +184,24 @@ extern "C" int pf_clang_compile_c(const char *sourcePath,
         // TODO(ci-iteration): CreateFromArgs signature (ArrayRef<const
         // char*> + DiagnosticsEngine&) is stable in recent clang; older
         // refs want (CompilerInvocation&, ArrayRef, DiagnosticsEngine&).
-        if (CompilerInvocation::CreateFromArgs(*invocation, args, diags)) {
-            CompilerInstance instance(std::move(invocation));
-            instance.createDiagnostics();
-            EmitObjAction action;
+        if (clang::CompilerInvocation::CreateFromArgs(*invocation, args, diags)) {
+            clang::CompilerInstance instance(std::move(invocation));
+            instance.createDiagnostics(&printer, false);
+            clang::EmitObjAction action;
             result = instance.ExecuteAction(action) ? 0 : 1;
         }
+        diagOS.flush();
     }
-    setDiagnostics(diagnosticsOut, capture.finish());
+    setDiagnostics(diagnosticsOut, capture.finish() + diagText);
     return result;
 }
 
 extern "C" int pf_swift_frontend(const char *const *args, int argCount,
                                  char **diagnosticsOut) {
+    if (!args || argCount <= 0) {
+        setDiagnostics(diagnosticsOut, "pf_swift_frontend: empty argv");
+        return 1;
+    }
     // args exclude the program name and "-frontend" (see header comment).
     StderrCapture capture;
     std::vector<const char *> argv(args, args + argCount);
@@ -208,6 +218,10 @@ extern "C" int pf_swift_frontend(const char *const *args, int argCount,
 
 extern "C" int pf_lld_link(const char *const *args, int argCount,
                            char **diagnosticsOut) {
+    if (!args || argCount <= 0) {
+        setDiagnostics(diagnosticsOut, "pf_lld_link: empty argv");
+        return 1;
+    }
     // args[0] is "ld64.lld", as lld expects.
     StderrCapture capture;
     std::vector<const char *> argv(args, args + argCount);
