@@ -252,7 +252,7 @@ cmake --build "$WORK/build-llvm-ios" -j "$JOBS" --target \
     clangSerialization clangSema clangParse clangAST clangLex clangBasic \
     clangDependencyScanning lldMachO lldCommon LLVMOrcJIT
 echo "llvm/clang/lld archives:"
-find "$WORK/build-llvm-ios/lib" -name '*.a' | sort
+find "$WORK/build-llvm-ios" -name '*.a' -not -path '*/CMakeFiles/*' | sort
 
 stage "Stage B1.5: cross swift-cmark (static, tests OFF) + install"
 # Swift's CMake does find_package(cmark-gfm CONFIG REQUIRED) unless cmark
@@ -378,7 +378,7 @@ grep -E '^(BOOTSTRAPPING_MODE|SWIFT_HOST_VARIANT_SDK|CMARK_TESTS):' \
 # hand list that rots (plan §2.2). Building the tool target also links an
 # iOS swift-frontend executable we never run; if that link is the thing
 # that fails, switch to the library targets it depends on.
-cmake --build "$WORK/build-swift-ios" -j "$JOBS" --target swiftFrontendTool
+cmake --build "$WORK/build-swift-ios" -j "$JOBS" --target swiftFrontendTool swiftDependencyScan
 echo "swift archives (excluding host bootstrapping dirs):"
 find "$WORK/build-swift-ios/lib" -name '*.a' \
     -not -path '*/bootstrapping*' | sort
@@ -391,7 +391,7 @@ TOOLCHAIN_OUT="$WORK/toolchain-out"
 mkdir -p "$TOOLCHAIN_OUT/include-generated" "$TOOLCHAIN_OUT/include"
 ARCHIVE_LIST="$WORK/archives.txt"
 {
-    find "$WORK/build-llvm-ios/lib" -name '*.a'
+    find "$WORK/build-llvm-ios" -name '*.a' -not -path '*/CMakeFiles/*'
     find "$CMARK_INSTALL/lib" -name '*.a' 2>/dev/null || true
     find "$WORK/build-swift-ios" -name '*.a' \
         -not -path '*/bootstrapping*'
