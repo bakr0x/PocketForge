@@ -280,6 +280,11 @@ find "$CMARK_INSTALL" -name '*.a' -o -name '*cmark*config*.cmake' | sort
 find "$CMARK_INSTALL" -name '*.a' | grep -q . \
     || die "cmark install produced no static archives"
 
+CSS="$SRC/swift/lib/CompilerSwiftSyntax/CMakeLists.txt"
+if [ -f "$CSS" ]; then
+    sed -i '' 's/set(BUILD_SHARED_LIBS ON)/set(BUILD_SHARED_LIBS OFF)/' "$CSS"
+    grep -n BUILD_SHARED_LIBS "$CSS" || true
+fi
 stage "Stage B2: cross Swift frontend libraries (arm64 iPhoneOS)"
 # Bootstrapping: Swift-in-Swift modules are cross-compiled by a host
 # swiftc. HOSTTOOLS needs the Xcode Swift to match the checkout;
@@ -388,9 +393,11 @@ ARCHIVE_LIST="$WORK/archives.txt"
 {
     find "$WORK/build-llvm-ios/lib" -name '*.a'
     find "$CMARK_INSTALL/lib" -name '*.a' 2>/dev/null || true
-    find "$WORK/build-swift-ios/lib" -name '*.a' \
+    find "$WORK/build-swift-ios" -name '*.a' \
         -not -path '*/bootstrapping*'
 } | grep -v -i 'test' | sort -u > "$ARCHIVE_LIST"
+echo "all swift dylibs (should be none needed):"
+find "$WORK/build-swift-ios" -name '*.dylib' | head -30
 echo "archives to merge ($(wc -l < "$ARCHIVE_LIST" | tr -d ' ')):"
 cat "$ARCHIVE_LIST"
 [ -s "$ARCHIVE_LIST" ] || die "no archives found to merge"
