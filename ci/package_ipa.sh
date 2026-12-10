@@ -99,7 +99,7 @@ IPA="$ARTIFACTS/ForgeSpike.ipa"
 rm -f "$IPA"
 (cd "$STAGING" && zip -qr "$IPA" Payload)
 rm -rf "$STAGING"
-unzip -l "$IPA" | head -30
+unzip -l "$IPA" | head -30 || true
 ls -lh "$IPA"
 shasum -a 256 "$IPA"
 echo "done: $IPA (unsigned — sign and install with your own method)"
