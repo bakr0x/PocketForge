@@ -175,11 +175,15 @@ extern "C" int pf_clang_compile_c(const char *sourcePath,
         llvm::raw_string_ostream diagOS(diagText);
         clang::TextDiagnosticPrinter printer(diagOS, diagOpts);
         clang::DiagnosticsEngine diags(diagIDs, diagOpts, &printer, false);
+        // cc1 args: CreateFromArgs takes the driver's CCArgs verbatim,
+        // whose first element is "-cc1" (no program name).
         std::vector<const char *> args = {
-            "-target", "arm64-apple-ios17.0",
-            "-isysroot", sysrootPath,
-            "-c", sourcePath,
+            "-cc1",
+            "-triple", "arm64-apple-ios17.0",
+            "-emit-obj",
             "-o", outputObjectPath,
+            "-isysroot", sysrootPath,
+            sourcePath,
         };
         // TODO(ci-iteration): CreateFromArgs signature (ArrayRef<const
         // char*> + DiagnosticsEngine&) is stable in recent clang; older

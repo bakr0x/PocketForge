@@ -210,7 +210,7 @@ final class SpikeRunner: ObservableObject {
         objectOutput: URL, moduleOutput: URL?
     ) -> [String] {
         var args = [
-            "-c", "-whole-module-optimization", "-parse-as-library",
+            "-emit-object", "-whole-module-optimization", "-parse-as-library",
             "-module-name", moduleName,
             "-target", "arm64-apple-ios17.0",
             "-sdk", sdkURL.path,
