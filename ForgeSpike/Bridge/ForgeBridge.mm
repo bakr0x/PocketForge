@@ -170,10 +170,10 @@ extern "C" int pf_clang_compile_c(const char *sourcePath,
     {
         using namespace clang;
         auto invocation = std::make_shared<CompilerInvocation>();
-        auto diagOpts = llvm::makeIntrusiveRefCnt<clang::DiagnosticOptions>();
-        auto diagIDs  = llvm::makeIntrusiveRefCnt<clang::DiagnosticIDs>();
+        clang::DiagnosticOptions diagOpts;
+        auto diagIDs = llvm::makeIntrusiveRefCnt<clang::DiagnosticIDs>();
         llvm::raw_string_ostream diagOS(diagText);
-        clang::TextDiagnosticPrinter printer(diagOS, diagOpts.get());
+        clang::TextDiagnosticPrinter printer(diagOS, diagOpts);
         clang::DiagnosticsEngine diags(diagIDs, diagOpts, &printer, false);
         std::vector<const char *> args = {
             "-target", "arm64-apple-ios17.0",
