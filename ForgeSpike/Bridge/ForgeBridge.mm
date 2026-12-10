@@ -24,6 +24,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 #include <unistd.h>
 #include <fcntl.h>
 
@@ -49,11 +50,18 @@ struct StderrCapture {
     int tempFd = -1;
     std::string path;
 
+    bool captureFailed = false;
+
     StderrCapture() {
-        char tmpl[] = "/tmp/pf-diagnostics-XXXXXX";
-        tempFd = mkstemp(tmpl);
+        const char *tmp = std::getenv("TMPDIR");
+        std::string tmplStr = std::string(tmp ? tmp : "/tmp") +
+                              "/pf-diagnostics-XXXXXX";
+        std::vector<char> tmpl(tmplStr.begin(), tmplStr.end());
+        tmpl.push_back('\0');
+        tempFd = mkstemp(tmpl.data());
+        if (tempFd < 0) captureFailed = true;
         if (tempFd >= 0) {
-            path = tmpl;
+            path = tmpl.data();
             std::fflush(stderr);
             savedFd = dup(STDERR_FILENO);
             dup2(tempFd, STDERR_FILENO);
@@ -79,6 +87,8 @@ struct StderrCapture {
             tempFd = -1;
             unlink(path.c_str());
         }
+        if (captureFailed)
+            text += "pf: stderr capture unavailable (mkstemp failed)\n";
         return text;
     }
 
@@ -157,6 +167,15 @@ LLD_HAS_DRIVER(macho)
 #undef IBOutlet
 #undef IBInspectable
 #include "swift/FrontendTool/FrontendTool.h"
+#include "swift/Basic/LLVMInitialize.h"
+#include <mutex>
+
+namespace {
+void pfInitializeLLVMOnce() {
+    static std::once_flag flag;
+    std::call_once(flag, [] { INITIALIZE_LLVM(); });
+}
+} // namespace
 
 #include <vector>
 
@@ -164,6 +183,7 @@ extern "C" int pf_clang_compile_c(const char *sourcePath,
                                   const char *sysrootPath,
                                   const char *outputObjectPath,
                                   char **diagnosticsOut) {
+    pfInitializeLLVMOnce();
     StderrCapture capture;
     int result = 1;
     std::string diagText;
@@ -179,7 +199,7 @@ extern "C" int pf_clang_compile_c(const char *sourcePath,
         // whose first element is "-cc1" (no program name).
         std::vector<const char *> args = {
             "-cc1",
-            "-triple", "arm64-apple-ios17.0",
+            "-triple", "arm64e-apple-ios17.0",
             "-emit-obj",
             "-o", outputObjectPath,
             "-isysroot", sysrootPath,
@@ -207,6 +227,7 @@ extern "C" int pf_swift_frontend(const char *const *args, int argCount,
         return 1;
     }
     // args exclude the program name and "-frontend" (see header comment).
+    pfInitializeLLVMOnce();
     StderrCapture capture;
     std::vector<const char *> argv(args, args + argCount);
     // TODO(ci-iteration): trailing performFrontend parameters
@@ -227,6 +248,7 @@ extern "C" int pf_lld_link(const char *const *args, int argCount,
         return 1;
     }
     // args[0] is "ld64.lld", as lld expects.
+    pfInitializeLLVMOnce();
     StderrCapture capture;
     std::vector<const char *> argv(args, args + argCount);
     // TODO(ci-iteration): lldMain gained a DriverDef list parameter in

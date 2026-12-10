@@ -82,6 +82,16 @@ if [ "${PF_EMBED_SDK:-0}" = "1" ]; then
     echo "sdk root: $SDK_SRC"
     rm -rf "$APP/SDK"
     cp -R "$SDK_SRC" "$APP/SDK"
+    # Clang builtin headers (stdarg.h etc.): the SDK bundle has none,
+    # and Foundation/Darwin imports need them. Copy from the CI
+    # machine's clang resource dir, keeping its version directory.
+    CLANG_RESOURCE_DIR="$(xcrun clang -print-resource-dir)"
+    CLANG_VERSION="$(basename "$CLANG_RESOURCE_DIR")"
+    echo "clang resource dir: $CLANG_RESOURCE_DIR (version $CLANG_VERSION)"
+    mkdir -p "$APP/SDK/usr/lib/swift/clang/$CLANG_VERSION"
+    cp -R "$CLANG_RESOURCE_DIR/include" \
+        "$APP/SDK/usr/lib/swift/clang/$CLANG_VERSION/include"
+    ls "$APP/SDK/usr/lib/swift/clang/$CLANG_VERSION/include" | head
     du -sh "$APP/SDK"
     rm -rf "$SDK_STAGE"
 fi

@@ -66,6 +66,7 @@ final class SpikeRunner: ObservableObject {
                     sources: [broken], objectOutput: out,
                     moduleOutput: nil)
                 let (code, diags) = Self.callSwiftFrontend(args)
+                self.log("gate=diagnostics exit=\(code) diagBytes=\(diags.utf8.count)")
                 self.log("frontend exit=\(code) (non-zero expected)")
                 self.logDiagnostics(diags)
                 self.log(code != 0 && !diags.isEmpty
@@ -114,6 +115,7 @@ final class SpikeRunner: ObservableObject {
             let (code, diags) = Self.callClang(
                 source: srcDir.appendingPathComponent("Smoke.c"),
                 sysroot: sdkURL, output: smokeO)
+            log("gate=S0 exit=\(code) diagBytes=\(diags.utf8.count)")
             logDiagnostics(diags)
             return code == 0 && Self.isArm64MachO(smokeO)
         }) else { return false }
@@ -126,6 +128,7 @@ final class SpikeRunner: ObservableObject {
                 sources: [srcDir.appendingPathComponent("Trivial.swift")],
                 objectOutput: trivialO, moduleOutput: nil)
             let (code, diags) = Self.callSwiftFrontend(args)
+            log("gate=S1 exit=\(code) diagBytes=\(diags.utf8.count)")
             logDiagnostics(diags)
             return code == 0 && FileManager.default.fileExists(atPath: trivialO.path)
         }) else { return false }
@@ -141,6 +144,7 @@ final class SpikeRunner: ObservableObject {
                 objectOutput: helloO, moduleOutput: helloModule)
             log("frontend args: \(args.joined(separator: " "))")
             let (code, diags) = Self.callSwiftFrontend(args)
+            log("gate=S2 exit=\(code) diagBytes=\(diags.utf8.count)")
             logDiagnostics(diags)
             return code == 0
                 && FileManager.default.fileExists(atPath: helloO.path)
@@ -155,6 +159,7 @@ final class SpikeRunner: ObservableObject {
                                     output: exe)
             log("lld args: \(args.joined(separator: " "))")
             let (code, diags) = Self.callLLD(args)
+            log("gate=S3 exit=\(code) diagBytes=\(diags.utf8.count)")
             logDiagnostics(diags)
             guard code == 0, Self.isArm64MachO(exe) else { return false }
             var settings = BuildSettings()
@@ -212,7 +217,7 @@ final class SpikeRunner: ObservableObject {
         var args = [
             "-emit-object", "-whole-module-optimization", "-parse-as-library",
             "-module-name", moduleName,
-            "-target", "arm64-apple-ios17.0",
+            "-target", "arm64e-apple-ios17.0",
             "-sdk", sdkURL.path,
             "-resource-dir",
             sdkURL.appendingPathComponent("usr/lib/swift").path,
@@ -233,7 +238,7 @@ final class SpikeRunner: ObservableObject {
                                     output: URL) -> [String] {
         var args = [
             "ld64.lld",
-            "-arch", "arm64",
+            "-arch", "arm64e",
             "-platform_version", "ios", "17.0", "27.0",
             "-syslibroot", sdkURL.path,
             "-dead_strip",
