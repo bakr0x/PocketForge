@@ -233,6 +233,9 @@ final class SpikeRunner: ObservableObject {
         // Never -load-plugin-executable: if the frontend demands a plugin
         // for SwiftUI basics, that demand is a spike finding, logged
         // verbatim from diagnostics (plan §3).
+        let cacheDir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!.appendingPathComponent("pf-module-cache")
+        try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+        args += ["-module-cache-path", cacheDir.path]
         args += sources.map(\.path)
         return args
     }
