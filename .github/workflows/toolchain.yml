@@ -1,0 +1,30 @@
+name: PocketForge toolchain
+on:
+  workflow_dispatch:
+jobs:
+  toolchain:
+    runs-on: macos-26
+    timeout-minutes: 340
+    env:
+      PF_SWIFT_REF: "release/6.4.x"
+      PF_DEPLOYMENT_TARGET: "17.0"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          echo "Using $XCODE"
+          echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
+          "$XCODE/Contents/Developer/usr/bin/xcodebuild" -version
+          "$XCODE/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc" --version
+      - name: Cross-build toolchain + SDK bundle
+        run: |
+          chmod +x ci/build_toolchain.sh
+          ./ci/build_toolchain.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pocketforge-toolchain
+          path: artifacts/*
+          if-no-files-found: ignore
