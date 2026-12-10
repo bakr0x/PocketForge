@@ -142,7 +142,7 @@ void pf_free_string(char *s) { std::free(s); }
 #include "llvm/Support/raw_ostream.h"
 
 #include "lld/Common/Driver.h"
-LLD_HAS_DRIVER(mach_o)
+LLD_HAS_DRIVER(macho)
 
 // TODO(ci-iteration): performFrontend's declaration header has moved
 // between releases (swift/Frontend/Frontend.h in recent Swift). Confirm
@@ -217,7 +217,7 @@ extern "C" int pf_lld_link(const char *const *args, int argCount,
     // Mach-O driver only: the toolchain build does not build the ELF/COFF
     // lld drivers (AArch64 + Darwin only, plan §2.2).
     lld::Result r = lld::lldMain(argv, llvm::outs(), llvm::errs(),
-                                 {{lld::Darwin, &lld::mach_o::link}});
+                                 {{lld::Darwin, &lld::macho::link}});
     setDiagnostics(diagnosticsOut, capture.finish());
     return r.retCode;
 }
